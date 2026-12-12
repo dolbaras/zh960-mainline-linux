@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# Ограничение заряда батареи для работы 24/7 (драйвер mt6323-charger: напряжение CV зарядника).
+# Значение — в /etc/conf.d/zh960-charge (CHARGE_LIMIT=60..100, % ёмкости; 100 = обычный заряд до 4,2 В).
+description="ZH960 charge limit"
+
+depend() {
+	after udev
+}
+
+start() {
+	local b=/sys/class/power_supply/battery
+	[ -w $b/charge_control_end_threshold ] || { ewarn "драйвер зарядки без charge_control_end_threshold"; return 0; }
+	ebegin "Предел заряда батареи ${CHARGE_LIMIT:-100}%"
+	echo "${CHARGE_LIMIT:-100}" > $b/charge_control_end_threshold
+	eend $?
+}
+
+stop() {
+	# при остановке службы — обычный заряд до 4,2 В
+	[ -w /sys/class/power_supply/battery/charge_control_end_threshold ] && echo 100 > /sys/class/power_supply/battery/charge_control_end_threshold
+	return 0
+}

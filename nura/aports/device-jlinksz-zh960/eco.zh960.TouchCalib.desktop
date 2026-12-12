@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Проверка тача
+Comment=20 крестов на экране: меряет точность касаний (до калибровки ~25 px, после ~14 px)
+Exec=zh960-touch-calib
+Icon=input-touchpad
+Categories=Settings;HardwareSettings;
+X-Purism-FormFactor=Workstation;Mobile;

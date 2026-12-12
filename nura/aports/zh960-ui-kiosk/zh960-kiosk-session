@@ -1,0 +1,9 @@
+#!/bin/sh
+# Сессия серверного режима ZH960: композитор phoc без оболочки Phosh показывает только панель Home Assistant.
+# Запускается tinydm (default-session.desktop) от пользователя user. Экономия против Phosh: phosh+gnome-session+gsd-*
+# (~250 МБ ОЗУ и фоновая нагрузка CPU).
+[ -n "$WLR_BACKENDS" ] || WLR_BACKENDS=drm,libinput
+export WLR_BACKENDS
+[ -z "$DBUS_SESSION_BUS_ADDRESS" ] && DBUS_RUN_SESSION="dbus-run-session --"
+# phoc без -S: оболочки (layer-shell shell) нет, окна растягиваются на выход
+exec $DBUS_RUN_SESSION /usr/bin/phoc -v -C /etc/zh960/kiosk-phoc.ini -E /usr/libexec/zh960-kiosk-apps

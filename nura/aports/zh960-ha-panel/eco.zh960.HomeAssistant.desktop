@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Home Assistant
+Comment=Панель Home Assistant (локальный сервер, GTK3 + WebKit с ускорением на GPU)
+Exec=zh960-ha
+Icon=go-home
+Categories=Network;Utility;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

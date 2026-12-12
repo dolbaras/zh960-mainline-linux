@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# «Чёрный ящик»: журнал ядра (/proc/kmsg) и раз в 10 с память/нагрузка/температура на диск с sync, чтобы пережить сброс WDT.
+# Файлы: /var/log/blackbox.kmsg(.prev), /var/log/blackbox.health(.prev). Диагностика сбоев Linux -> Android (docs/STATUS.md, ловушка 10).
+description="kmsg + health to disk (survives WDT reset)"
+depend() { before udev; }
+start() {
+	K=/var/log/blackbox.kmsg; H=/var/log/blackbox.health
+	[ -f $K ] && mv -f $K $K.prev; [ -f $H ] && mv -f $H $H.prev
+	( while IFS= read -r l; do echo "$(cut -d' ' -f1 /proc/uptime) $l" >> $K; sync; done < /proc/kmsg ) >/dev/null 2>&1 &
+	echo $! > /run/zh960-blackbox.kmsg.pid
+	( while :; do
+		echo "$(cut -d' ' -f1 /proc/uptime) load=$(cut -d' ' -f1-3 /proc/loadavg) $(grep -E '^(MemAvailable|SwapFree):' /proc/meminfo | tr -s ' ' | tr '\n' ' ') bat=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)" >> $H; sync; sleep 10
+	  done ) >/dev/null 2>&1 &
+	echo $! > /run/zh960-blackbox.health.pid
+	return 0
+}
+stop() { kill $(cat /run/zh960-blackbox.*.pid 2>/dev/null) 2>/dev/null; return 0; }

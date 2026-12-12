@@ -1,0 +1,7 @@
+# Сессия Phosh для ZH960 (1 ГБ ОЗУ): gnome-session ищет sessions/phosh.session сначала в XDG_CONFIG_DIRS
+# (/etc/xdg), потом в /usr/share — этот файл перекрывает пакетный. Из RequiredComponents убраны демоны,
+# которым нечего делать на планшете: Color (нет ICC/гаммы в DRM), PrintNotifications (+gsd-printer, нет CUPS),
+# Sharing, Smartcard, UsbProtection, Wwan (нет модема). Остальное — как в phosh 0.4x.
+[GNOME Session]
+Name=Phosh
+RequiredComponents=org.gnome.SettingsDaemon.A11ySettings;org.gnome.SettingsDaemon.Datetime;org.gnome.SettingsDaemon.Housekeeping;org.gnome.SettingsDaemon.Keyboard;org.gnome.SettingsDaemon.MediaKeys;org.gnome.SettingsDaemon.Power;org.gnome.SettingsDaemon.Rfkill;org.gnome.SettingsDaemon.ScreensaverProxy;org.gnome.SettingsDaemon.Sound;mobi.phosh.Shell;sm.puri.OSK0;

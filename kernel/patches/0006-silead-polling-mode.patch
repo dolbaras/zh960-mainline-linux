@@ -1,0 +1,146 @@
+diff --git a/drivers/input/touchscreen/silead.c b/drivers/input/touchscreen/silead.c
+index bf3e42be4..c7425f6d0 100644
+--- a/drivers/input/touchscreen/silead.c
++++ b/drivers/input/touchscreen/silead.c
+@@ -82,6 +82,8 @@ struct silead_ts_data {
+ 	u32 pen_x_res;
+ 	u32 pen_y_res;
+ 	int pen_up_count;
++	struct delayed_work poll_work;	/* режим без прерывания (MT6582: EINT не поддержан) */
++	bool polling;
+ };
+ 
+ struct silead_fw_data {
+@@ -248,11 +250,16 @@ static void silead_ts_read_data(struct i2c_client *client)
+ 	int touch_nr, softbutton, error, i;
+ 	bool softbutton_pressed = false;
+ 
+-	error = i2c_smbus_read_i2c_block_data(client, SILEAD_REG_DATA,
+-					      SILEAD_TS_DATA_LEN, buf);
+-	if (error < 0) {
+-		dev_err(dev, "Data read error %d\n", error);
+-		return;
++	/* контроллер MT6582: вторая часть комбинированной транзакции <= 31 байта -> читаем кусками по 22 байта */
++	for (i = 0; i < SILEAD_TS_DATA_LEN; i += 22) {
++		int len = min(22, SILEAD_TS_DATA_LEN - i);
++
++		error = i2c_smbus_read_i2c_block_data(client, SILEAD_REG_DATA + i,
++						      len, buf + i);
++		if (error < 0) {
++			dev_err_ratelimited(dev, "Data read error %d\n", error);
++			return;
++		}
+ 	}
+ 
+ 	if (buf[0] > SILEAD_MAX_FINGERS) {
+@@ -316,10 +323,8 @@ static int silead_ts_init(struct i2c_client *client)
+ {
+ 	int error;
+ 
+-	error = i2c_smbus_write_byte_data(client, SILEAD_REG_RESET,
+-					  SILEAD_CMD_RESET);
+-	if (error)
+-		goto i2c_write_err;
++	/* GSL1680 на MT6582 не подтверждает байт данных команды сброса (чип сразу уходит в reset): ошибку NACK игнорируем */
++	i2c_smbus_write_byte_data(client, SILEAD_REG_RESET, SILEAD_CMD_RESET);
+ 	usleep_range(SILEAD_CMD_SLEEP_MIN, SILEAD_CMD_SLEEP_MAX);
+ 
+ 	error = i2c_smbus_write_byte_data(client, SILEAD_REG_TOUCH_NR,
+@@ -351,10 +356,8 @@ static int silead_ts_reset(struct i2c_client *client)
+ {
+ 	int error;
+ 
+-	error = i2c_smbus_write_byte_data(client, SILEAD_REG_RESET,
+-					  SILEAD_CMD_RESET);
+-	if (error)
+-		goto i2c_write_err;
++	/* GSL1680 на MT6582 не подтверждает байт данных команды сброса (чип сразу уходит в reset): ошибку NACK игнорируем */
++	i2c_smbus_write_byte_data(client, SILEAD_REG_RESET, SILEAD_CMD_RESET);
+ 	usleep_range(SILEAD_CMD_SLEEP_MIN, SILEAD_CMD_SLEEP_MAX);
+ 
+ 	error = i2c_smbus_write_byte_data(client, SILEAD_REG_CLOCK,
+@@ -582,6 +585,22 @@ static irqreturn_t silead_ts_threaded_irq_handler(int irq, void *id)
+ 	return IRQ_HANDLED;
+ }
+ 
++static void silead_ts_poll_work(struct work_struct *work)
++{
++	struct silead_ts_data *data = container_of(to_delayed_work(work),
++						   struct silead_ts_data, poll_work);
++
++	silead_ts_read_data(data->client);
++	schedule_delayed_work(&data->poll_work, msecs_to_jiffies(8));
++}
++
++static void silead_ts_cancel_poll(void *arg)
++{
++	struct silead_ts_data *data = arg;
++
++	cancel_delayed_work_sync(&data->poll_work);
++}
++
+ static void silead_ts_read_props(struct i2c_client *client)
+ {
+ 	struct silead_ts_data *data = i2c_get_clientdata(client);
+@@ -671,9 +690,8 @@ static int silead_ts_probe(struct i2c_client *client)
+ 
+ 	silead_ts_read_props(client);
+ 
+-	/* We must have the IRQ provided by DT or ACPI subsystem */
+-	if (client->irq <= 0)
+-		return -ENODEV;
++	/* без IRQ в DT работаем опросом (poll) */
++	data->polling = client->irq <= 0;
+ 
+ 	data->regulators[0].supply = "vddio";
+ 	data->regulators[1].supply = "avdd";
+@@ -713,6 +731,15 @@ static int silead_ts_probe(struct i2c_client *client)
+ 	if (error)
+ 		return error;
+ 
++	if (data->polling) {
++		INIT_DELAYED_WORK(&data->poll_work, silead_ts_poll_work);
++		error = devm_add_action_or_reset(dev, silead_ts_cancel_poll, data);
++		if (error)
++			return error;
++		schedule_delayed_work(&data->poll_work, msecs_to_jiffies(100));
++		return 0;
++	}
++
+ 	error = devm_request_threaded_irq(dev, client->irq,
+ 					  NULL, silead_ts_threaded_irq_handler,
+ 					  IRQF_ONESHOT, client->name, data);
+@@ -728,8 +755,12 @@ static int silead_ts_probe(struct i2c_client *client)
+ static int silead_ts_suspend(struct device *dev)
+ {
+ 	struct i2c_client *client = to_i2c_client(dev);
++	struct silead_ts_data *data = i2c_get_clientdata(client);
+ 
+-	disable_irq(client->irq);
++	if (data->polling)
++		cancel_delayed_work_sync(&data->poll_work);
++	else
++		disable_irq(client->irq);
+ 	silead_ts_set_power(client, SILEAD_POWER_OFF);
+ 	return 0;
+ }
+@@ -737,6 +768,7 @@ static int silead_ts_suspend(struct device *dev)
+ static int silead_ts_resume(struct device *dev)
+ {
+ 	struct i2c_client *client = to_i2c_client(dev);
++	struct silead_ts_data *data = i2c_get_clientdata(client);
+ 	bool second_try = false;
+ 	int error, status;
+ 
+@@ -768,7 +800,10 @@ static int silead_ts_resume(struct device *dev)
+ 		return -ENODEV;
+ 	}
+ 
+-	enable_irq(client->irq);
++	if (data->polling)
++		schedule_delayed_work(&data->poll_work, msecs_to_jiffies(8));
++	else
++		enable_irq(client->irq);
+ 
+ 	return 0;
+ }

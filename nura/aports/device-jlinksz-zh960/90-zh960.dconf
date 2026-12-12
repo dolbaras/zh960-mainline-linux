@@ -1,0 +1,19 @@
+# сон не работает/не нужен (планшет = сервер HA): не засыпать по простою
+[org/gnome/settings-daemon/plugins/power]
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'
+
+# GTK4 без GL (Mali-400 = GLES 2.0) — лёгкий режим
+[org/gnome/desktop/interface]
+enable-animations=false
+
+[org/gnome/epiphany/web]
+hardware-acceleration-policy='never'
+enable-spell-checking=false
+enable-adblock=false
+
+# Док Phosh для планшета (по умолчанию — телефонные Calls/Chatty/Firefox/Contacts, которых нет).
+# GTK3/без GTK вместо GTK4-дубликатов (GTK4 на Mali-400 рисует программно): терминал foot (0,4 с CPU / 9 МБ
+# против 2,8 с / 60 МБ у gnome-console), редактор mousepad, калькулятор galculator — замеры 2026-12-09.
+[mobi/phosh/shell]
+favorites=['eco.zh960.HomeAssistant.desktop', 'org.gnome.Epiphany.desktop', 'foot.desktop', 'org.xfce.mousepad.desktop', 'galculator.desktop', 'org.gnome.Settings.desktop']

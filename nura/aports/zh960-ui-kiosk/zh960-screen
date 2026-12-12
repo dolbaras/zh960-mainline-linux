@@ -1,0 +1,113 @@
+#!/usr/bin/python3
+"""Гашение экрана киоска ZH960 (в серверном режиме нет gsd-power/Phosh).
+
+После SCREEN_TIMEOUT секунд без касаний/кнопок гасит подсветку; касание или кнопка — включает. Пока экран погашен,
+касание устройства захватывается (EVIOCGRAB) и не доходит до панели: первое касание только будит экран, а не нажимает
+случайную кнопку Home Assistant. Кнопка питания переключает экран. Сигналы: SIGUSR1 — включить, SIGUSR2 — погасить
+(для автоматизаций; `rc-service zh960-screen` их не шлёт — используйте `kill -USR2 $(cat /run/zh960-screen.pid)`).
+Конфиг: /etc/conf.d/zh960-screen -> SCREEN_TIMEOUT (с, 0 = не гасить), SCREEN_BRIGHTNESS (1..255, при старте и при включении).
+"""
+import fcntl, glob, os, select, signal, struct, sys, time
+
+BL = glob.glob("/sys/class/backlight/*")[0] if glob.glob("/sys/class/backlight/*") else None
+EVIOCGRAB = 0x40044590
+EV_KEY, KEY_POWER = 1, 116
+EVSZ = struct.calcsize("@llHHi")
+TIMEOUT = int(os.environ.get("SCREEN_TIMEOUT", "300"))
+BRIGHT = max(1, min(255, int(os.environ.get("SCREEN_BRIGHTNESS", "180"))))
+WATCH = ("silead_ts", "mt6323-pwrkey", "mt6779-keypad")
+
+
+def w(path, val):
+    try:
+        with open(path, "w") as f:
+            f.write(str(val))
+    except OSError as e:
+        print(f"zh960-screen: {path}: {e}", file=sys.stderr, flush=True)
+
+
+def devices():
+    out = {}
+    for d in glob.glob("/sys/class/input/event*"):
+        try:
+            name = open(d + "/device/name").read().strip()
+        except OSError:
+            continue
+        if name in WATCH:
+            out[os.open("/dev/input/" + os.path.basename(d), os.O_RDONLY | os.O_NONBLOCK)] = name
+    return out
+
+
+class Screen:
+    def __init__(self):
+        self.saved = BRIGHT
+        self.on = True
+        w(BL + "/bl_power", 0)
+        w(BL + "/brightness", BRIGHT)
+        self.fds = devices()
+        self.last = time.monotonic()
+        signal.signal(signal.SIGUSR1, lambda *_: self.set(True))
+        signal.signal(signal.SIGUSR2, lambda *_: self.set(False))
+        signal.signal(signal.SIGTERM, lambda *_: (self.set(True), sys.exit(0)))
+
+    def touch_fds(self):
+        return [fd for fd, n in self.fds.items() if n == "silead_ts"]
+
+    def set(self, on):
+        if on == self.on or not BL:
+            self.last = time.monotonic()
+            return
+        if on:
+            for fd in self.touch_fds():
+                try:
+                    fcntl.ioctl(fd, EVIOCGRAB, 0)
+                except OSError:
+                    pass
+            w(BL + "/bl_power", 0)
+            w(BL + "/brightness", self.saved)
+        else:
+            for fd in self.touch_fds():
+                try:
+                    fcntl.ioctl(fd, EVIOCGRAB, 1)
+                except OSError:
+                    pass
+            w(BL + "/brightness", 0)
+            w(BL + "/bl_power", 4)
+        self.on = on
+        self.last = time.monotonic()
+
+    def run(self):
+        while True:
+            wait = None
+            if self.on and TIMEOUT > 0:
+                wait = max(0.2, self.last + TIMEOUT - time.monotonic())
+            try:
+                r, _, _ = select.select(list(self.fds), [], [], wait)
+            except InterruptedError:
+                continue
+            woke = False
+            for fd in r:
+                try:
+                    data = os.read(fd, EVSZ * 64)
+                except OSError:
+                    continue
+                for i in range(0, len(data) - EVSZ + 1, EVSZ):
+                    _s, _u, typ, code, val = struct.unpack_from("@llHHi", data, i)
+                    if typ == EV_KEY and code == KEY_POWER:
+                        if val == 1:
+                            self.set(not self.on)
+                            woke = True
+                    elif typ != 0 and not self.on:
+                        woke = True
+                    elif typ != 0:
+                        self.last = time.monotonic()
+            if not self.on and woke:
+                self.set(True)
+            elif self.on and TIMEOUT > 0 and time.monotonic() - self.last >= TIMEOUT:
+                self.set(False)
+
+
+if __name__ == "__main__":
+    if not BL:
+        sys.exit("нет подсветки")
+    Screen().run()

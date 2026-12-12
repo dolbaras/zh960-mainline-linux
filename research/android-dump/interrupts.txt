@@ -1,0 +1,61 @@
+           CPU0       CPU1       CPU2       CPU3       
+ 29:       7414       8017       6803       6745         -  timer
+ 64:        821          0          0          0         -  musb-hdrc.0
+ 70:          0          0          0          0         -  mtk-thermal
+ 71:      21741          0          0          0         -  mtk-msdc
+ 72:          0          0          0          0         -  mtk-msdc
+ 76:       5129          0          0          0         -  mt-i2c
+ 77:       1071          0          0          0         -  mt-i2c
+ 78:         51          0          0          0         -  mt-i2c
+ 82:          0          0          0          0         -  mtk btif irq
+ 83:         10          0          0          0         -  mtk-uart
+ 89:          0          0          0          0         -  GDMA1
+ 90:          0          0          0          0         -  GDMA2
+103:        187          0          0          0         -  mtk btif tx dma irq
+104:        195          0          0          0         -  mtk btif rx dma irq
+110:          0          0          0          0         -  mt-spi.0
+117:         15          0          0          0         -  ptp
+126:          1          0          0          0         -  mt_emi_mpu, mt6582_devapc
+132:          3          0          0          0         -  CCIF
+136:          0          0          0          0         -  Afe_ISR_Handle
+137:          0          0          0          0         -  M4U_device
+138:          0          0          0          0         -  M4U_device
+139:          0          0          0          0         -  M4U_device
+140:          0          0          0          0         -  M4U_device
+144:         12          0          0          0         -  mt6582-gpt
+145:          9          0          0          0         -  EINT
+147:          0          0          0          0         -  pmic_wrap
+148:          0          0          0          0         -  mtk-kpd
+149:          0          0          0          0         -  mt-spm
+150:          0          0          0          0         -  mt-spm1
+171:          0          0          0          0         -  Vcodec
+172:          0          0          0          0         -  Vcodec
+173:          1          0          0          0         -  jpeg_enc_driver
+175:          0          0          0          0         -  isp
+184:       8467          0          0          0         -  mtk_disp
+185:       5824          0          0          0         -  mtk_disp
+186:          0          0          0          0         -  mtk_disp
+187:          0          0          0          0         -  mtk_disp
+188:       4143          0          0          0         -  mtk_disp
+189:          1          0          0          0         -  mtkfb
+191:          0          0          0          0         -  mtk_disp
+192:          0          0          0          0         -  mtk_disp
+193:       1664          0          0          0         -  mtk_disp
+202:       2737          0          0          0         -  Mali_GP
+203:          0          0          0          0         -  Mali_GP_MMU
+204:       2711          0          0          0         -  Mali_PP0
+205:          0          0          0          0         -  Mali_PP0_MMU
+206:       2709          0          0          0         -  Mali_PP1
+207:          0          0          0          0         -  Mali_PP1_MMU
+211:          0          0          0          0         -  MD-WDT
+216:        155          0          0          0         -  AHB_SLAVE_HIF
+217:          0          0          0          0         -  BTIF_WAKEUP_IRQ
+218:          0          0          0          0         -  BTCVSD_ISR_Handle
+219:          0          0          0          0         -  CIRQ
+IPI0:          0          0          0          0  Timer broadcast interrupts
+IPI1:      32702      56950      43857      38136  Rescheduling interrupts
+IPI2:         14         25         23         15  Function call interrupts
+IPI3:          0          5          1          3  Single function call interrupts
+IPI4:          0          0          0          0  CPU stop interrupts
+IPI5:          0          0          0          0  CPU backtrace
+Err:          0

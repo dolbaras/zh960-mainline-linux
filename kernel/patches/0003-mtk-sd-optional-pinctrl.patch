@@ -1,0 +1,51 @@
+--- a/drivers/mmc/host/mtk-sd.c	2026-12-05 05:23:04.610560121 +0200
++++ b/drivers/mmc/host/mtk-sd.c	2026-12-05 05:52:17.148765408 +0200
+@@ -1680,10 +1680,12 @@
+ 		}
+ 
+ 		/* Apply different pinctrl settings for different signal voltage */
+-		if (ios->signal_voltage == MMC_SIGNAL_VOLTAGE_180)
+-			pinctrl_select_state(host->pinctrl, host->pins_uhs);
+-		else
++		if (ios->signal_voltage == MMC_SIGNAL_VOLTAGE_180) {
++			if (host->pins_uhs)
++				pinctrl_select_state(host->pinctrl, host->pins_uhs);
++		} else if (host->pins_default) {
+ 			pinctrl_select_state(host->pinctrl, host->pins_default);
++		}
+ 	}
+ 	return 0;
+ }
+@@ -3039,21 +3041,19 @@
+ 		return host->irq;
+ 
+ 	host->pinctrl = devm_pinctrl_get(&pdev->dev);
+-	if (IS_ERR(host->pinctrl))
+-		return dev_err_probe(&pdev->dev, PTR_ERR(host->pinctrl),
+-				     "Cannot find pinctrl");
+-
+-	host->pins_default = pinctrl_lookup_state(host->pinctrl, "default");
+-	if (IS_ERR(host->pins_default)) {
+-		dev_err(&pdev->dev, "Cannot find pinctrl default!\n");
+-		return PTR_ERR(host->pins_default);
++	if (IS_ERR(host->pinctrl)) {
++		/* ZH960: нет контроллера пинов (пины настроил LK) — работаем без pinctrl */
++		host->pinctrl = NULL;
+ 	}
+ 
+-	host->pins_uhs = pinctrl_lookup_state(host->pinctrl, "state_uhs");
+-	if (IS_ERR(host->pins_uhs)) {
+-		dev_err(&pdev->dev, "Cannot find pinctrl uhs!\n");
+-		return PTR_ERR(host->pins_uhs);
+-	}
++	/* ZH960: контроллера пинов в DT нет (пины настроил LK) — состояния pinctrl необязательны */
++	host->pins_default = host->pinctrl ? pinctrl_lookup_state(host->pinctrl, "default") : NULL;
++	if (IS_ERR(host->pins_default))
++		host->pins_default = NULL;
++
++	host->pins_uhs = host->pinctrl ? pinctrl_lookup_state(host->pinctrl, "state_uhs") : NULL;
++	if (IS_ERR(host->pins_uhs))
++		host->pins_uhs = NULL;
+ 
+ 	/* Support for SDIO eint irq ? */
+ 	if ((mmc->pm_caps & MMC_PM_WAKE_SDIO_IRQ) && (mmc->pm_caps & MMC_PM_KEEP_POWER)) {

@@ -1,0 +1,8 @@
+#%PAM-1.0
+# ZH960: как /usr/lib/pam.d/sshd, но без связки ключей GNOME (base-session запускает gnome-keyring-daemon
+# на каждый вход по SSH; процессы копятся). Сессия по-прежнему регистрируется в elogind (XDG_RUNTIME_DIR).
+auth      include   base-auth
+account   include   base-account
+password  include   base-password
+session   include   base-session-noninteractive
+-session  optional  pam_elogind.so

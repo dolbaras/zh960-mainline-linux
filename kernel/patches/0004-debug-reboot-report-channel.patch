@@ -1,0 +1,15 @@
+--- a/kernel/reboot.c	2026-12-05 05:28:23.296574206 +0200
++++ b/kernel/reboot.c	2026-12-05 05:28:23.305574178 +0200
+@@ -738,6 +738,12 @@
+ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+ 		void __user *, arg)
+ {
++	/* ZH960 bring-up: канал отчёта без экрана. cmd==0x5a48aaaa: зависнуть с arg в r11 и magic2 в sp (читается из AEE reboot-reason) */
++	if (cmd == 0x5a48aaaa) {
++		local_irq_disable();
++		asm volatile("mov r11, %0\n mov sp, %1\n 1: b 1b" :: "r"((unsigned long)arg), "r"((unsigned long)magic2));
++	}
++
+ 	struct pid_namespace *pid_ns = task_active_pid_ns(current);
+ 	char buffer[256];
+ 	int ret = 0;

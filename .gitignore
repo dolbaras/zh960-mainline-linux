@@ -1,0 +1,20 @@
+# большие бинарные данные и бэкапы — не в git
+/backup/
+/build
+/images/
+/logo/raw/
+/nura/packages/
+/logs/
+*.apk
+*.img
+*.tar
+*.tar.gz
+__pycache__/
+
+# фирменные данные производителя и личные данные — не публикуются / vendor blobs and private data are not published
+/connsys-fw/
+/touch-fw/*.fw
+/touch-fw/builtin/
+/research/lk/
+/logo/
+/photos/

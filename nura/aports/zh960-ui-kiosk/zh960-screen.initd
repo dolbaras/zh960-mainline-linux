@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# Гашение экрана серверного режима (см. /usr/bin/zh960-screen); включается командой zh960-mode server
+description="ZH960 screen blanking (kiosk)"
+command="/usr/bin/zh960-screen"
+command_background=true
+pidfile="/run/zh960-screen.pid"
+output_log="/var/log/zh960-screen.log"
+error_log="/var/log/zh960-screen.log"
+supervisor=""
+
+depend() {
+	need udev
+	after tinydm
+}
+
+start_pre() {
+	export SCREEN_TIMEOUT SCREEN_BRIGHTNESS
+}

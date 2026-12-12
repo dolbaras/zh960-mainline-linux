@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+# Выставляет системное время раньше всех служб. RTC PMIC на ZH960 читается как 2086 год (хост-ядро и Android по-разному
+# трактуют год), служба hwclock из-за этого уводит часы в 2086, затем local.d возвращает 2026 -> OpenRC видит
+# «clock skew» и не стартует часть служб default-уровня. hwclock из runlevel boot убран, время берём из файла-метки.
+description="Set sane system time from last known timestamp"
+depend() {
+	before *
+	keyword -prefix
+}
+start() {
+	local F=/var/lib/zh960-lasttime T
+	if [ -f "$F" ]; then T=$(stat -c %Y "$F"); else T=1796515200; fi	# запасное: 2026-12-06
+	date -s "@$T" >/dev/null 2>&1
+	return 0
+}

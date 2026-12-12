@@ -1,0 +1,34 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+deviceinfo_format_version="0"
+deviceinfo_name="Jlinksz ZH960"
+deviceinfo_manufacturer="Jlinksz"
+deviceinfo_codename="jlinksz-zh960"
+deviceinfo_year="2017"
+deviceinfo_arch="armv7"
+deviceinfo_dtb="mediatek/mt6582-jlinksz-zh960"
+deviceinfo_append_dtb="true"
+deviceinfo_drm="true"
+
+# Device related
+deviceinfo_chassis="tablet"
+deviceinfo_external_storage="true"
+deviceinfo_screen_width="800"
+deviceinfo_screen_height="1280"
+
+# Bootloader related (LK MediaTek). Загрузочный образ собирается НЕ здесь, а на ПК: scripts/build_test_boot.sh
+# (ядро со встроенным initramfs + DTB, заголовки MTK, слот recovery). boot-deploy образ не делает — иначе
+# триггер mkinitfs требует android-tools и падает при каждой установке пакетов.
+deviceinfo_generate_bootimg="false"
+deviceinfo_flash_method="none"
+deviceinfo_flash_pagesize="2048"
+deviceinfo_flash_offset_base="0x10000000"
+deviceinfo_flash_offset_kernel="0x00008000"
+deviceinfo_flash_offset_ramdisk="0x04000000"
+deviceinfo_flash_offset_second="0x00f00000"
+deviceinfo_flash_offset_tags="0x00000100"
+
+# zram-своп 100% ОЗУ (~930 МБ), zstd. Замер 2026-12-09 на настоящем содержимом свопа (2 × 64 МиБ):
+# lzo-rle — коэф. 2,40/2,68, zstd — 3,14/3,67 (−25 % памяти под своп, ~50 МБ при свопе 500 МБ),
+# но zstd в 3–4 раза медленнее (распаковка ~46 МБ/с против ~180). При нехватке ОЗУ выгоднее память.
+deviceinfo_zram_swap_algo="zstd"
+deviceinfo_zram_swap_pct="100"

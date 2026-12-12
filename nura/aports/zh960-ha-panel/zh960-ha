@@ -1,0 +1,161 @@
+#!/usr/bin/python3
+# Панель Home Assistant для ZH960: GTK3 + WebKit2GTK 4.1 вместо Epiphany (GTK4).
+# Зачем: Mali-400 (lima) даёт только OpenGL ES 2.0. GTK4 требует GLES 3.0 → Epiphany/WebKit-6.0 рисует страницу
+# программно. GTK3 умеет GLES 2.0 (GDK_GL=gles) → WebKit композитит слои на GPU (процесс WebKit открывает
+# renderD128), страница грузится ~20 % быстрее, прокрутка/анимации дешевле для CPU.
+# Вход в HA сохраняется (cookies/localStorage в ~/.local/share/zh960-ha). Песочница WebKit (bubblewrap) включена.
+#   zh960-ha [URL]                      — обычный запуск (URL по умолчанию: $ZH960_HA_URL или http://localhost:8123)
+#   zh960-ha --kiosk [URL]              — на весь экран, без заголовка и кнопок (серверный режим, сессия zh960-kiosk)
+#   zh960-ha --selftest PNG [URL]       — загрузить, снять снимок страницы в PNG, напечатать тайминги и выйти
+# Память (панель работает сутками на 1 ГБ ОЗУ): WebKit по умолчанию берёт за лимит всё ОЗУ и начинает чистить кэши
+# только с 33 % (~300 МБ), а раздувшийся процесс не убивает никогда. Здесь лимит $ZH960_HA_MEM_MB (по умолчанию
+# 250 МБ): с 60 % (150 МБ) — мягкая чистка кэшей, с 80 % — жёсткая, при 120 % (300 МБ) процесс страницы
+# перезапускается (страница перезагрузится сама, см. on_crash). Замер 2026-12-09: страница HA в покое ~135 МБ
+# (PSS+swap процесса WebKitWebProcess), панель целиком ~200 МБ; WEBKIT_DISABLE_COMPOSITING_MODE=1 памяти не экономит.
+# Кэш ресурсов — DOCUMENT_VIEWER (одна страница, без кэша «назад/вперёд»). ZH960_HA_MEM_MB=0 — умолчания WebKit.
+import os, sys, time
+
+os.environ.setdefault("GDK_GL", "gles")          # GTK3: GLES-контекст (desktop GL у lima нет)
+os.environ.pop("GDK_DISABLE", None)              # GTK4-переменная из zh960-graphics.sh, GTK3 её не знает — для порядка
+T0 = time.monotonic()
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, Gdk, GLib, WebKit2
+
+APP_ID = "eco.zh960.HomeAssistant"
+DATA = os.path.join(GLib.get_user_data_dir(), "zh960-ha")
+CACHE = os.path.join(GLib.get_user_cache_dir(), "zh960-ha")
+MEM_MB = int(os.environ.get("ZH960_HA_MEM_MB", "250"))
+
+
+def pressure_settings(limit_mb, kill=1.2):
+    m = WebKit2.MemoryPressureSettings.new()
+    m.set_memory_limit(limit_mb)
+    m.set_strict_threshold(0.8)          # порядок важен: conservative < strict проверяется при установке
+    m.set_conservative_threshold(0.6)
+    m.set_kill_threshold(kill)           # 0 — не убивать
+    m.set_poll_interval(10)
+    return m
+
+
+def ms():
+    return int((time.monotonic() - T0) * 1000)
+
+
+class Panel(Gtk.ApplicationWindow):
+    def __init__(self, app, url, selftest=None, kiosk=False):
+        super().__init__(application=app, title="Home Assistant")
+        self.url, self.selftest, self.marks = url, selftest, {}
+        self.set_default_size(1280, 800)
+        if kiosk:
+            self.set_decorated(False)
+            self.fullscreen()
+
+        if MEM_MB > 0:   # сетевой процесс: только до создания первого WebsiteDataManager; его не убиваем
+            WebKit2.WebsiteDataManager.set_memory_pressure_settings(pressure_settings(MEM_MB // 2, kill=0))
+        dm = WebKit2.WebsiteDataManager(base_data_directory=DATA, base_cache_directory=CACHE)
+        kw = {"memory_pressure_settings": pressure_settings(MEM_MB)} if MEM_MB > 0 else {}
+        ctx = WebKit2.WebContext(website_data_manager=dm, **kw)
+        ctx.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER if MEM_MB > 0 else WebKit2.CacheModel.DOCUMENT_BROWSER)
+        dm.get_cookie_manager().set_persistent_storage(
+            os.path.join(DATA, "cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
+        self.view = WebKit2.WebView.new_with_context(ctx)
+        s = self.view.get_settings()
+        s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+        s.set_enable_developer_extras(False)
+        s.set_enable_smooth_scrolling(False)       # кинетическая прокрутка тача и так плавная; без лишних кадров
+        s.set_enable_back_forward_navigation_gestures(True)
+        self.view.connect("load-changed", self.on_load)
+        self.view.connect("load-failed", self.on_failed)
+        self.view.connect("web-process-terminated", self.on_crash)
+        self.view.connect("create", self.on_create)            # target=_blank — в этом же окне
+        self.view.connect("notify::title", lambda v, _p: self.set_title(v.get_title() or "Home Assistant"))
+
+        hb = Gtk.HeaderBar(show_close_button=True, title="Home Assistant")
+        for icon, tip, cb in () if kiosk else (("go-previous-symbolic", "Назад", lambda *_: self.view.go_back()),
+                              ("view-refresh-symbolic", "Обновить", lambda *_: self.view.reload()),
+                              ("go-home-symbolic", "Главная", lambda *_: self.view.load_uri(self.url))):
+            b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+            b.set_tooltip_text(tip); b.connect("clicked", cb); hb.pack_start(b)
+        if not kiosk:
+            self.set_titlebar(hb)
+        self.add(self.view)
+        self.retry_id = 0
+        self.view.load_uri(self.url)
+        self.marks["init"] = ms()
+
+    def on_create(self, view, action):
+        req = action.get_request()
+        if req:
+            view.load_request(req)
+        return None
+
+    def on_load(self, view, ev):
+        if ev == WebKit2.LoadEvent.COMMITTED:
+            self.marks["committed"] = ms()
+        elif ev == WebKit2.LoadEvent.FINISHED:
+            self.marks.setdefault("finished", ms())
+            if self.selftest:
+                GLib.timeout_add(2500, self.snapshot)
+
+    def on_failed(self, view, ev, uri, err):
+        # HA ещё стартует (после загрузки планшета ~1–2 мин) — повторять, пока не ответит
+        if self.selftest:
+            print(f"load-failed: {err.message}", flush=True)
+        if not self.retry_id:
+            self.retry_id = GLib.timeout_add_seconds(5, self.retry)
+        return False
+
+    def retry(self):
+        self.retry_id = 0
+        self.view.load_uri(self.url)
+        return False
+
+    def on_crash(self, view, reason):
+        print(f"web process terminated ({reason.value_nick}), перезагрузка", file=sys.stderr, flush=True)
+        GLib.timeout_add_seconds(1, self.retry)
+
+    def snapshot(self):
+        self.view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, self.snap_done)
+        return False
+
+    def snap_done(self, view, res):
+        try:
+            surf = view.get_snapshot_finish(res)
+            surf.write_to_png(self.selftest)
+            print(f"selftest: init={self.marks.get('init')} committed={self.marks.get('committed')} "
+                  f"finished={self.marks.get('finished')} ms, снимок {self.selftest}", flush=True)
+        except Exception as e:  # noqa: BLE001 — selftest должен сообщить любую ошибку
+            print(f"selftest: снимок не удался: {e}", flush=True)
+        self.get_application().quit()
+
+
+class App(Gtk.Application):
+    def __init__(self, url, selftest, kiosk=False):
+        super().__init__(application_id=None if selftest else APP_ID)
+        self.url, self.selftest, self.kiosk = url, selftest, kiosk
+
+    def do_activate(self):
+        w = self.get_active_window() or Panel(self, self.url, self.selftest, self.kiosk)
+        w.show_all()
+        w.present()
+
+
+def main(argv):
+    selftest, kiosk = None, False
+    args = argv[1:]
+    if args[:1] == ["--selftest"]:
+        selftest, args = args[1], args[2:]
+    if args[:1] == ["--kiosk"]:
+        kiosk, args = True, args[1:]
+    url = args[0] if args else os.environ.get("ZH960_HA_URL", "http://localhost:8123")
+    os.makedirs(DATA, exist_ok=True)
+    if selftest:
+        GLib.timeout_add_seconds(90, lambda: (print("selftest: таймаут", flush=True), os._exit(2)))
+    return App(url, selftest, kiosk).run([argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

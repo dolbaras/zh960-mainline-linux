@@ -1,0 +1,3 @@
+--- no soundcards ---
+timer
+ 33:        : timer

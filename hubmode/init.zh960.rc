@@ -1,0 +1,13 @@
+# Hub mode: instead of the Android framework (zygote) run Alpine in a chroot. Imported via ro.zygote=zh960.
+on init
+    mkdir /dev/zh960_init_ok 0755 root root
+
+on boot
+    mkdir /dev/zh960_boot_ok 0755 root root
+    start zh960_linux
+
+service zh960_linux /system/bin/sh /data/linux/zh960-start.sh
+    class late_start
+    user root
+    group root
+    oneshot

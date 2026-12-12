@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ZH960 Home Assistant kiosk
+Comment=Панель Home Assistant на весь экран (phoc без Phosh)
+Exec=zh960-kiosk-session
+Type=Application
+DesktopNames=zh960-kiosk

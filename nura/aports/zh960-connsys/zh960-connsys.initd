@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+description="MT6582 CONSYS: Wi-Fi (wlan0) и Bluetooth (hci0)"
+
+depend() {
+	need localmount
+	before networkmanager iwd wpa_supplicant bluetooth
+}
+
+start() {
+	ebegin "Starting CONSYS (Wi-Fi/BT)"
+	/usr/libexec/zh960/zh960-consys-up all
+	eend $?
+}
+
+stop() {
+	ebegin "Stopping CONSYS"
+	pkill -x stpbt-vhci-bridge
+	echo 0 > /dev/wmtWifi 2>/dev/null
+	eend 0
+}

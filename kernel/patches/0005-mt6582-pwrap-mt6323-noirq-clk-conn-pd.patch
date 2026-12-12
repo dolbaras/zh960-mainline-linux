@@ -1,0 +1,203 @@
+diff --git a/drivers/clk/mediatek/Kconfig b/drivers/clk/mediatek/Kconfig
+index ba1ca9c90..a939d942e 100644
+--- a/drivers/clk/mediatek/Kconfig
++++ b/drivers/clk/mediatek/Kconfig
+@@ -124,6 +124,13 @@ config COMMON_CLK_MT2712_VENCSYS
+ 	help
+ 	  This driver supports MediaTek MT2712 vencsys clocks.
+ 
++config COMMON_CLK_MT6582_GATES
++	tristate "Clock gates for MediaTek MT6582 (pericfg/infracfg)"
++	depends on ARCH_MEDIATEK || COMPILE_TEST
++	select COMMON_CLK_MEDIATEK
++	help
++	  Gate clocks (BTIF, AP_DMA, CONNMCU, ...) of the MediaTek MT6582 SoC.
++
+ config COMMON_CLK_MT6735
+ 	tristate "Main clock drivers for MediaTek MT6735"
+ 	depends on ARCH_MEDIATEK || COMPILE_TEST
+diff --git a/drivers/clk/mediatek/Makefile b/drivers/clk/mediatek/Makefile
+index 892a54eeb..691a363b8 100644
+--- a/drivers/clk/mediatek/Makefile
++++ b/drivers/clk/mediatek/Makefile
+@@ -1,3 +1,4 @@
++obj-$(CONFIG_COMMON_CLK_MT6582_GATES) += clk-mt6582-gates.o
+ # SPDX-License-Identifier: GPL-2.0
+ obj-$(CONFIG_COMMON_CLK_MEDIATEK) += clk-mtk.o clk-pll.o clk-gate.o clk-apmixed.o clk-cpumux.o reset.o clk-mux.o
+ obj-$(CONFIG_COMMON_CLK_MEDIATEK_FHCTL) += clk-fhctl.o clk-pllfh.o
+diff --git a/drivers/mfd/mt6397-core.c b/drivers/mfd/mt6397-core.c
+index 16dbcc783..40c9b0f50 100644
+--- a/drivers/mfd/mt6397-core.c
++++ b/drivers/mfd/mt6397-core.c
+@@ -154,6 +154,28 @@ static const struct mfd_cell mt6323_devs[] = {
+ 	},
+ };
+ 
++/* MT6323 без линии прерывания к SoC (MT6582): только то, что не требует IRQ */
++static const struct resource mt6323_rtc_noirq_resources[] = {
++	DEFINE_RES_MEM(MT6323_RTC_BASE, MT6323_RTC_SIZE),
++};
++
++static const struct mfd_cell mt6323_noirq_devs[] = {
++	{
++		.name = "mt6323-rtc",
++		.num_resources = ARRAY_SIZE(mt6323_rtc_noirq_resources),
++		.resources = mt6323_rtc_noirq_resources,
++		.of_compatible = "mediatek,mt6323-rtc",
++	}, {
++		.name = "mt6323-regulator",
++		.of_compatible = "mediatek,mt6323-regulator"
++	}, {
++		.name = "mt6323-pwrc",
++		.num_resources = ARRAY_SIZE(mt6323_pwrc_resources),
++		.resources = mt6323_pwrc_resources,
++		.of_compatible = "mediatek,mt6323-pwrc"
++	},
++};
++
+ static const struct mfd_cell mt6328_devs[] = {
+ 	{
+ 		.name = "mt6328-regulator",
+@@ -387,7 +409,14 @@ static int mt6397_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, pmic);
+ 
+-	pmic->irq = platform_get_irq(pdev, 0);
++	pmic->irq = platform_get_irq_optional(pdev, 0);
++	if (pmic->irq == -ENXIO && pmic_core == &mt6323_core) {
++		dev_info(&pdev->dev, "no PMIC interrupt in DT, running without IRQ\n");
++		return devm_mfd_add_devices(&pdev->dev, PLATFORM_DEVID_NONE,
++					    mt6323_noirq_devs,
++					    ARRAY_SIZE(mt6323_noirq_devs),
++					    NULL, 0, NULL);
++	}
+ 	if (pmic->irq <= 0)
+ 		return pmic->irq;
+ 
+diff --git a/drivers/pmdomain/mediatek/Kconfig b/drivers/pmdomain/mediatek/Kconfig
+index a2eb704a7..4226d0d50 100644
+--- a/drivers/pmdomain/mediatek/Kconfig
++++ b/drivers/pmdomain/mediatek/Kconfig
+@@ -57,3 +57,11 @@ config AIROHA_CPU_PM_DOMAIN
+ 
+ 	  CPU frequency and power is controlled by ATF with SMC command to
+ 	  set performance states.
++
++config MT6582_CONN_PM_DOMAIN
++	bool "MediaTek MT6582 CONN (CONSYS) power domain"
++	depends on ARCH_MEDIATEK || COMPILE_TEST
++	select PM_GENERIC_DOMAINS
++	select MFD_SYSCON
++	help
++	  Power domain for the connectivity subsystem (WiFi/BT/GPS/FM) of MT6582.
+diff --git a/drivers/pmdomain/mediatek/Makefile b/drivers/pmdomain/mediatek/Makefile
+index b424f1ed8..bbb3f7b99 100644
+--- a/drivers/pmdomain/mediatek/Makefile
++++ b/drivers/pmdomain/mediatek/Makefile
+@@ -10,3 +10,4 @@ ifeq ($(CONFIG_THUMB2_KERNEL)$(CONFIG_CC_IS_CLANG),yy)
+ # hooks are inserted via the -pg switch.
+ CFLAGS_REMOVE_airoha-cpu-pmdomain.o += $(CC_FLAGS_FTRACE)
+ endif
++obj-$(CONFIG_MT6582_CONN_PM_DOMAIN)	+= mt6582-conn-pd.o
+diff --git a/drivers/rtc/rtc-mt6397.c b/drivers/rtc/rtc-mt6397.c
+index ab402f9f8..2dce83e50 100644
+--- a/drivers/rtc/rtc-mt6397.c
++++ b/drivers/rtc/rtc-mt6397.c
+@@ -344,9 +344,11 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 
+ 	rtc->data = of_device_get_match_data(&pdev->dev);
+ 
+-	rtc->irq = platform_get_irq(pdev, 0);
+-	if (rtc->irq < 0)
++	rtc->irq = platform_get_irq_optional(pdev, 0);
++	if (rtc->irq < 0 && rtc->irq != -ENXIO)
+ 		return rtc->irq;
++	if (rtc->irq < 0)
++		rtc->irq = 0;	/* без IRQ: часы работают, будильник нет */
+ 
+ 	rtc->regmap = mt6397_chip->regmap;
+ 	mutex_init(&rtc->lock);
+@@ -357,18 +359,22 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	if (IS_ERR(rtc->rtc_dev))
+ 		return PTR_ERR(rtc->rtc_dev);
+ 
+-	ret = devm_request_threaded_irq(&pdev->dev, rtc->irq, NULL,
+-					mtk_rtc_irq_handler_thread,
+-					IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
+-					"mt6397-rtc", rtc);
++	if (rtc->irq) {
++		ret = devm_request_threaded_irq(&pdev->dev, rtc->irq, NULL,
++						mtk_rtc_irq_handler_thread,
++						IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
++						"mt6397-rtc", rtc);
+ 
+-	if (ret) {
+-		dev_err(&pdev->dev, "Failed to request alarm IRQ: %d: %d\n",
+-			rtc->irq, ret);
+-		return ret;
+-	}
++		if (ret) {
++			dev_err(&pdev->dev, "Failed to request alarm IRQ: %d: %d\n",
++				rtc->irq, ret);
++			return ret;
++		}
+ 
+-	device_init_wakeup(&pdev->dev, true);
++		device_init_wakeup(&pdev->dev, true);
++	} else {
++		clear_bit(RTC_FEATURE_ALARM, rtc->rtc_dev->features);
++	}
+ 
+ 	rtc->rtc_dev->ops = &mtk_rtc_ops;
+ 	rtc->rtc_dev->range_min = RTC_TIMESTAMP_BEGIN_1900;
+@@ -390,7 +396,7 @@ static int mt6397_rtc_suspend(struct device *dev)
+ {
+ 	struct mt6397_rtc *rtc = dev_get_drvdata(dev);
+ 
+-	if (device_may_wakeup(dev))
++	if (rtc->irq && device_may_wakeup(dev))
+ 		enable_irq_wake(rtc->irq);
+ 
+ 	return 0;
+@@ -400,7 +406,7 @@ static int mt6397_rtc_resume(struct device *dev)
+ {
+ 	struct mt6397_rtc *rtc = dev_get_drvdata(dev);
+ 
+-	if (device_may_wakeup(dev))
++	if (rtc->irq && device_may_wakeup(dev))
+ 		disable_irq_wake(rtc->irq);
+ 
+ 	return 0;
+diff --git a/drivers/soc/mediatek/mtk-pmic-wrap.c b/drivers/soc/mediatek/mtk-pmic-wrap.c
+index 90677187c..ca5d20fd8 100644
+--- a/drivers/soc/mediatek/mtk-pmic-wrap.c
++++ b/drivers/soc/mediatek/mtk-pmic-wrap.c
+@@ -2277,6 +2277,20 @@ static const struct pmic_wrapper_type pwrap_mt2701 = {
+ 	.init_soc_specific = pwrap_mt2701_init_soc_specific,
+ };
+ 
++static const struct pmic_wrapper_type pwrap_mt6582 = {
++	.regs = mt2701_regs,
++	.type = PWRAP_MT2701,
++	.arb_en_all = 0x3f,
++	.int_en_all = ~(u32)(BIT(31) | BIT(2) | BIT(1)),	/* бит 1 на MT6582 залипает -> шторм IRQ (int=0x2) */
++	.int1_en_all = 0,
++	.spi_w = PWRAP_MAN_CMD_SPI_WRITE_NEW,
++	.wdt_src = PWRAP_WDT_SRC_MASK_ALL,
++	/* без reset-контроллера: pwrap уже инициализирован загрузчиком (LK) */
++	.caps = PWRAP_CAP_DCM,
++	.init_reg_clock = pwrap_mt2701_init_reg_clock,
++	.init_soc_specific = pwrap_mt2701_init_soc_specific,
++};
++
+ static const struct pmic_wrapper_type pwrap_mt6765 = {
+ 	.regs = mt6765_regs,
+ 	.type = PWRAP_MT6765,
+@@ -2452,6 +2466,7 @@ static const struct of_device_id of_pwrap_match_tbl[] = {
+ 	{ .compatible = "mediatek,mt6797-pwrap", .data = &pwrap_mt6797 },
+ 	{ .compatible = "mediatek,mt6873-pwrap", .data = &pwrap_mt6873 },
+ 	{ .compatible = "mediatek,mt7622-pwrap", .data = &pwrap_mt7622 },
++	{ .compatible = "mediatek,mt6582-pwrap", .data = &pwrap_mt6582 },
+ 	{ .compatible = "mediatek,mt8135-pwrap", .data = &pwrap_mt8135 },
+ 	{ .compatible = "mediatek,mt8173-pwrap", .data = &pwrap_mt8173 },
+ 	{ .compatible = "mediatek,mt8183-pwrap", .data = &pwrap_mt8183 },

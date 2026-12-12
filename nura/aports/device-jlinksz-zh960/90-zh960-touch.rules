@@ -1,0 +1,8 @@
+# Silead GSL1680: оси уже приведены к системе панели в DT (inverted-x, swapped-x-y, 900x1600).
+# Остаточная поправка по замерам (research/calib/): прогон 1 (20 крестов, 2026-12-09) -> 1.0168 -0.0071 -0.0081 0.0172 0.9904 -0.0200;
+# прогон 2 (35 крестов, 2026-12-12, run2_fine35.json) дал дополнительную аффинную поправку (средняя ошибка 14,5 -> ~7,5 px),
+# композиция ниже. Матрица в нормированных координатах устройства (u' = a*u + b*v + c; v' = d*u + e*v + f).
+ACTION=="remove", GOTO="zh960_touch_end"
+KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", SUBSYSTEMS=="input", ATTRS{name}=="silead_ts", \
+  ENV{LIBINPUT_CALIBRATION_MATRIX}="1.0262 -0.0038 -0.0036 0.0017 0.9768 -0.0023"
+LABEL="zh960_touch_end"

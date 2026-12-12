@@ -1,0 +1,31 @@
+maintainer="zh960 <zh960@example.com>"
+pkgname=zh960-connsys
+pkgver=1
+pkgrel=1
+pkgdesc="MT6582 CONSYS (Wi-Fi/BT) userspace: launcher, VHCI-мост, прошивки, служба OpenRC"
+arch="armv7"
+url="https://nura.eco"
+license="GPL-2.0-only"
+options="!check !strip !tracedeps !archcheck"
+depends="kmod openrc bluez"
+source="
+	mtk_stp_launcher
+	stpbt-vhci-bridge
+	zh960-connsys.initd
+	zh960-consys-up.sh
+"
+builddir="$srcdir"
+
+build() { :; }
+
+package() {
+	install -Dm755 "$srcdir"/mtk_stp_launcher "$pkgdir"/usr/libexec/zh960/mtk_stp_launcher
+	install -Dm755 "$srcdir"/stpbt-vhci-bridge "$pkgdir"/usr/libexec/zh960/stpbt-vhci-bridge
+	install -Dm755 "$srcdir"/zh960-consys-up.sh "$pkgdir"/usr/libexec/zh960/zh960-consys-up
+	install -Dm755 "$srcdir"/zh960-connsys.initd "$pkgdir"/etc/init.d/zh960-connsys
+	mkdir -p "$pkgdir"/usr/share/zh960/firmware "$pkgdir"/usr/lib/firmware
+	cp -a "$startdir"/stage/fw/system/* "$pkgdir"/usr/share/zh960/firmware/
+	cp -a "$startdir"/stage/fw/lib/firmware/* "$pkgdir"/usr/lib/firmware/
+}
+
+sha512sums="SKIP"

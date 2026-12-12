@@ -1,0 +1,33 @@
+#!/sbin/openrc-run
+# Home Assistant Core (venv /opt/ha, Python 3.14 из старого Alpine-rootfs; конфиг /var/lib/homeassistant)
+description="Home Assistant"
+command="/opt/ha/bin/hass"
+# HA сам пишет и ротирует журнал: /var/log/homeassistant/home-assistant.log, ежедневно, 7 дней.
+# Его stderr дублирует тот же журнал (logging.basicConfig) — в /dev/null, иначе файл растёт без предела.
+# Отладка сбоя старта: su -s /bin/sh hass -c "/opt/ha/bin/hass -c /var/lib/homeassistant --skip-pip"
+command_args="-c /var/lib/homeassistant --skip-pip --log-file /var/log/homeassistant/home-assistant.log --log-rotate-days 7 --log-no-color"
+command_user="hass:hass"
+command_background=true
+pidfile="/run/homeassistant.pid"
+output_log="/dev/null"
+error_log="/dev/null"
+# Не мешать Phosh при загрузке: низкий приоритет
+nice=10
+
+depend() {
+	need net localmount
+	after chronyd networkmanager tinydm
+}
+
+# HA переименовывает процесс ({hass}) → штатный stop (--exec /opt/ha/bin/hass) его не находит и
+# «failed to stop». Останавливаем только по pid-файлу; HA закрывается корректно до ~60 с.
+stop() {
+	ebegin "Stopping Home Assistant"
+	start-stop-daemon --stop --pidfile "$pidfile" --retry TERM/60/KILL/5
+	eend $?
+}
+
+start_pre() {
+	checkpath -d -o hass:hass /var/log/homeassistant
+	checkpath -d -o hass:hass /var/lib/homeassistant
+}

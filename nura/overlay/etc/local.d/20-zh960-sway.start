@@ -1,0 +1,3 @@
+#!/bin/sh
+# в pmOS-конфиге sway обои postmarketos.jpg лежат в отсутствующем пакете -> swaynag «errors in your config file»
+sed -i 's|^output \* bg /usr/share/wallpapers/postmarketos.jpg fill|output * bg #263238 solid_color|' /etc/sway/config

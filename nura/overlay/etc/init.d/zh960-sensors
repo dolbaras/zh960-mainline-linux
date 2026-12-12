@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+# Публикация состояния планшета (батарея, нагрузка, память, Wi-Fi, яркость) в MQTT для Home Assistant
+description="ZH960 sensors -> MQTT"
+command="/opt/ha/bin/python3"
+command_args="/usr/local/bin/zh960-sensors.py"
+command_background=true
+pidfile="/run/zh960-sensors.pid"
+output_log="/var/log/zh960-sensors.log"
+error_log="/var/log/zh960-sensors.log"
+
+depend() {
+	need mosquitto
+	after homeassistant
+}

@@ -1,0 +1,120 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer="zh960 <zh960@example.com>"
+pkgname=device-jlinksz-zh960
+pkgdesc="Jlinksz ZH960 (MT6582) tablet"
+pkgver=1
+pkgrel=25
+url="https://nura.eco"
+license="MIT"
+arch="armv7"
+options="!check !archcheck"
+depends="
+	foot
+	mousepad
+	galculator
+	zh960-ha-panel
+	py3-cairo
+	linux-nura-mediatek-mt6582
+	postmarketos-base
+	zh960-connsys
+"
+makedepends="devicepkg-dev"
+install="$pkgname.post-install $pkgname.post-upgrade"
+subpackages="$pkgname-udev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	90-zh960-touch.rules
+	60-zh960-accel.rules
+	10-zh960-usb.start
+	20-zh960-pstore.start
+	90-zh960-sysctl.conf
+	90-zh960.dconf
+	dconf-profile-user
+	phoc.ini
+	zh960-graphics.sh
+	phosh.pam
+	homeassistant
+	zh960-sensors
+	phosh.session
+	autostart-hidden.list
+	elogind-sleep.conf
+	sshd.pam
+	zh960-charge.initd
+	zh960-charge.confd
+	upower-zh960.conf
+	zh960-touch-calib
+	eco.zh960.TouchCalib.desktop
+	eco.zh960.TouchCalibFine.desktop
+	nm-wifi-powersave.conf
+	modules-load.conf
+	ucm-mt6582-afe.conf
+	ucm-HiFi.conf
+	zh960-xdg.sh
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+	install -Dm755 "$srcdir"/10-zh960-usb.start "$pkgdir"/etc/local.d/10-zh960-usb.start
+	install -Dm755 "$srcdir"/20-zh960-pstore.start "$pkgdir"/etc/local.d/20-zh960-pstore.start
+	install -Dm644 "$srcdir"/90-zh960-sysctl.conf "$pkgdir"/etc/sysctl.d/90-zh960.conf
+	install -Dm644 "$srcdir"/90-zh960.dconf "$pkgdir"/etc/dconf/db/local.d/90-zh960
+	install -Dm644 "$srcdir"/dconf-profile-user "$pkgdir"/etc/dconf/profile/user
+	install -Dm644 "$srcdir"/phoc.ini "$pkgdir"/etc/phosh/phoc.ini
+	install -Dm644 "$srcdir"/zh960-graphics.sh "$pkgdir"/etc/profile.d/zh960-graphics.sh
+	install -Dm644 "$srcdir"/zh960-xdg.sh "$pkgdir"/etc/profile.d/zh960-xdg.sh
+	# скрыть из сетки приложений то, что нельзя удалить (см. zh960-xdg.sh)
+	local app
+	for app in org.gnome.Software; do
+		mkdir -p "$pkgdir"/usr/share/zh960/applications
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/true\nNoDisplay=true\n' "$app" \
+			> "$pkgdir"/usr/share/zh960/applications/"$app".desktop
+	done
+	install -Dm755 "$srcdir"/homeassistant "$pkgdir"/etc/init.d/homeassistant
+	install -Dm755 "$srcdir"/zh960-sensors "$pkgdir"/etc/init.d/zh960-sensors
+	install -Dm644 "$srcdir"/phosh.pam "$pkgdir"/etc/pam.d/phosh
+	install -Dm644 "$srcdir"/sshd.pam "$pkgdir"/etc/pam.d/sshd
+	# ограничение заряда для 24/7 и безопасное выключение при разряде (UPower: CriticalPowerAction=PowerOff)
+	install -Dm755 "$srcdir"/zh960-charge.initd "$pkgdir"/etc/init.d/zh960-charge
+	install -Dm644 "$srcdir"/zh960-charge.confd "$pkgdir"/etc/conf.d/zh960-charge
+	install -Dm644 "$srcdir"/upower-zh960.conf "$pkgdir"/etc/UPower/UPower.conf.d/90-zh960.conf
+	# UCM2: порты «Динамик»/«Встроенный микрофон» в PulseAudio (карта mt6582-afe)
+	install -Dm644 "$srcdir"/ucm-mt6582-afe.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/mt6582-afe/mt6582-afe.conf
+	install -Dm644 "$srcdir"/ucm-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/MediaTek/mt6582-afe/HiFi.conf
+	install -Dm644 "$srcdir"/modules-load.conf "$pkgdir"/etc/modules-load.d/zh960.conf
+	install -Dm644 "$srcdir"/nm-wifi-powersave.conf "$pkgdir"/etc/NetworkManager/conf.d/30-zh960-wifi-powersave.conf
+	# проверка/калибровка тача (research/calib/calib.py): результат ~/zh960-calib-*.json
+	install -Dm755 "$srcdir"/zh960-touch-calib "$pkgdir"/usr/bin/zh960-touch-calib
+	install -Dm644 "$srcdir"/eco.zh960.TouchCalib.desktop "$pkgdir"/usr/share/applications/eco.zh960.TouchCalib.desktop
+	install -Dm644 "$srcdir"/eco.zh960.TouchCalibFine.desktop "$pkgdir"/usr/share/applications/eco.zh960.TouchCalibFine.desktop
+	# сессия Phosh без лишних демонов + заглушки автозапуска (см. комментарии в файлах)
+	install -Dm644 "$srcdir"/phosh.session "$pkgdir"/etc/xdg/gnome-session/sessions/phosh.session
+	local name _
+	grep -v '^#' "$srcdir"/autostart-hidden.list | while read -r name _; do
+		[ -n "$name" ] || continue
+		mkdir -p "$pkgdir"/usr/share/gnome/autostart
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/true\nHidden=true\n' "$name" \
+			> "$pkgdir"/usr/share/gnome/autostart/"$name".desktop
+	done
+	# сон (s2idle) не проверен на этом ядре: убрать «Приостановить» из меню, пока не отлажен
+	install -Dm644 "$srcdir"/elogind-sleep.conf "$pkgdir"/etc/elogind/sleep.conf.d/90-zh960.conf
+	# wireless-regdb из Alpine кладёт базу в /lib/firmware (ядро ищет там), а mkinitfs postmarketOS
+	# (хук 10-wireless-regdb.files) — в /usr/lib/firmware; без ссылок триггер mkinitfs падает при каждом apk add
+	mkdir -p "$pkgdir"/usr/lib/firmware
+	ln -s /lib/firmware/regulatory.db "$pkgdir"/usr/lib/firmware/regulatory.db
+	ln -s /lib/firmware/regulatory.db.p7s "$pkgdir"/usr/lib/firmware/regulatory.db.p7s
+}
+
+udev() {
+	install_if="$pkgname=$pkgver-r$pkgrel udev"
+	install -Dm644 "$srcdir"/90-zh960-touch.rules \
+		"$subpkgdir"/usr/lib/udev/rules.d/90-zh960-touch.rules
+	install -Dm644 "$srcdir"/60-zh960-accel.rules \
+		"$subpkgdir"/usr/lib/udev/rules.d/60-zh960-accel.rules
+}
+
+sha512sums="SKIP"

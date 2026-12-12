@@ -1,0 +1,22 @@
+#!/sbin/openrc-run
+# Home Assistant Core (venv /opt/ha, Python 3.14 из старого Alpine-rootfs; конфиг /var/lib/homeassistant)
+description="Home Assistant"
+command="/opt/ha/bin/hass"
+command_args="-c /var/lib/homeassistant --skip-pip"
+command_user="hass:hass"
+command_background=true
+pidfile="/run/homeassistant.pid"
+output_log="/var/log/homeassistant.log"
+error_log="/var/log/homeassistant.log"
+# Не мешать Phosh при загрузке: низкий приоритет
+nice=10
+
+depend() {
+	need net localmount
+	after chronyd networkmanager tinydm
+}
+
+start_pre() {
+	checkpath -f -o hass:hass /var/log/homeassistant.log
+	checkpath -d -o hass:hass /var/lib/homeassistant
+}

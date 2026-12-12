@@ -1,0 +1,40 @@
+#!/bin/sh
+# Переключение режима планшета ZH960 без перепрошивки и без перезагрузки:
+#   zh960-mode server   — киоск: phoc + панель Home Assistant (минимум ОЗУ/CPU, основной режим «хаба»)
+#   zh960-mode tablet   — полноценный планшет: Phosh
+#   zh960-mode status   — показать текущий режим
+# Режим хранится в /var/lib/tinydm/default-session.desktop (переживает перезагрузку).
+LINK=/var/lib/tinydm/default-session.desktop
+cur() {
+	case "$(readlink "$LINK")" in
+		*zh960-kiosk*) echo server ;;
+		*phosh*) echo tablet ;;
+		*) echo unknown ;;
+	esac
+}
+restart_session() {
+	rc-service tinydm stop >/dev/null 2>&1
+	pkill -KILL -u user 2>/dev/null	# tinydm не убивает старую сессию (иначе два phoc дерутся за DRM)
+	sleep 1
+	rc-service tinydm start
+}
+case "$1" in
+	server)
+		[ "$(id -u)" = 0 ] || { echo "нужен root" >&2; exit 1; }
+		ln -sf /usr/share/wayland-sessions/zh960-kiosk.desktop "$LINK"
+		rc-update add zh960-screen default >/dev/null 2>&1
+		rc-update del iio-sensor-proxy default >/dev/null 2>&1; rc-service iio-sensor-proxy stop >/dev/null 2>&1
+		restart_session
+		rc-service zh960-screen restart >/dev/null 2>&1
+		;;
+	tablet)
+		[ "$(id -u)" = 0 ] || { echo "нужен root" >&2; exit 1; }
+		ln -sf /usr/share/wayland-sessions/phosh.desktop "$LINK"
+		rc-service zh960-screen stop >/dev/null 2>&1; rc-update del zh960-screen default >/dev/null 2>&1
+		rc-update add iio-sensor-proxy default >/dev/null 2>&1; rc-service iio-sensor-proxy start >/dev/null 2>&1
+		restart_session
+		;;
+	status|"") cur; exit 0 ;;
+	*) echo "usage: zh960-mode server|tablet|status" >&2; exit 2 ;;
+esac
+echo "режим: $(cur)"

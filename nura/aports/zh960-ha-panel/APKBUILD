@@ -1,0 +1,20 @@
+# Панель Home Assistant для ZH960: GTK3 + WebKit2GTK 4.1 (GLES 2.0 на lima) вместо Epiphany (GTK4 без GL)
+maintainer="zh960 <zh960@example.com>"
+pkgname=zh960-ha-panel
+pkgver=1
+pkgrel=2
+pkgdesc="Home Assistant panel for ZH960 (GTK3 WebKit, GPU compositing)"
+url="https://nura.eco"
+license="MIT"
+arch="noarch"
+options="!check"
+depends="python3 py3-gobject3 gtk+3.0 webkit2gtk-4.1"
+source="zh960-ha eco.zh960.HomeAssistant.desktop"
+
+package() {
+	install -Dm755 "$srcdir"/zh960-ha "$pkgdir"/usr/bin/zh960-ha
+	install -Dm644 "$srcdir"/eco.zh960.HomeAssistant.desktop \
+		"$pkgdir"/usr/share/applications/eco.zh960.HomeAssistant.desktop
+}
+
+sha512sums="SKIP"

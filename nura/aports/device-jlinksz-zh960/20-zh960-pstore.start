@@ -1,0 +1,11 @@
+#!/bin/sh
+# Журнал прошлой паники/зависания (pstore/ramoops, ядро с 2026-12-09): переносим из /sys/fs/pstore в /var/log/pstore/<время>/
+# и освобождаем записи ramoops для следующего раза. Хранятся последние 10 случаев.
+src=/sys/fs/pstore
+[ -d "$src" ] || exit 0
+ls "$src"/* >/dev/null 2>&1 || exit 0
+dst=/var/log/pstore/$(date +%Y%m%d-%H%M%S)
+mkdir -p "$dst" && cp "$src"/* "$dst"/ && rm -f "$src"/*
+logger -t zh960-pstore "журнал прошлого сбоя сохранён в $dst" 2>/dev/null
+ls -1d /var/log/pstore/*/ 2>/dev/null | sort | head -n -10 | xargs -r rm -rf
+exit 0

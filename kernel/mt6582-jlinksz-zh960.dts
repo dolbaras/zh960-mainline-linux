@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Jlinksz ZH960 tablet (MT6582, 1 GiB RAM, 800x1280 DSI panel via ICN6201).
+ * Stage 1: boot from stock LK, console on the framebuffer left by the bootloader.
+ * Framebuffer, оставленный LK: 0xbe300000, RGB565, pitch 1600 (регистры OVL 0x14007080/84/9c, проверено фото тестовой картинки).
+ * Панель физически повёрнута: верх кадра (y=0) — слева при взгляде с камерой сверху, столбец x=0 — сверху => fbcon=rotate:3.
+ */
+
+/dts-v1/;
+#include "mt6582.dtsi"
+#include <dt-bindings/clock/mediatek,mt6582-clk.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+
+/ {
+	model = "Jlinksz ZH960 (MT6582)";
+	compatible = "jlinksz,zh960", "mediatek,mt6582";
+
+
+	/* Частота ядер для топологии/capacity (иначе «missing clock-frequency property» на каждое ядро) */
+	cpus {
+		cpu@0 { clock-frequency = <1300000000>; };
+		cpu@1 { clock-frequency = <1300000000>; };
+		cpu@2 { clock-frequency = <1300000000>; };
+		cpu@3 { clock-frequency = <1300000000>; };
+	};
+
+	/* Локальные таймеры ядер (ARM generic timer, 13 МГц; в стоке — PPI 13, ядро в secure SVC).
+	 * Счётчик тактируется только после включения GPT6 (arch/arm/mach-mediatek, патч 0008).
+	 * Даёт per-CPU oneshot-события: high-res таймеры и tickless-простой вместо широковещательного
+	 * периодического mtk-clkevt (10 мс). */
+	arch-timer {
+		compatible = "arm,armv7-timer";
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 14 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 11 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 10 (GIC_CPU_MASK_SIMPLE(4) | IRQ_TYPE_LEVEL_LOW)>;
+		clock-frequency = <13000000>;
+		arm,cpu-registers-not-fw-configured;
+	};
+
+	chosen {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		bootargs = "console=tty0 fbcon=rotate:3 loglevel=4 rdinit=/init panic=10 softlockup_panic=1 nmi_watchdog=panic g_ether.host_addr=02:5a:48:96:00:01 g_ether.dev_addr=02:5a:48:96:00:02";
+
+		framebuffer0: framebuffer@be300000 {
+			status = "disabled";	/* заменён KMS-драйвером display@14007000 (mt6582-ovl-drm); для отката убрать status */
+			compatible = "simple-framebuffer";
+			memory-region = <&framebuffer_reserved>;
+			width = <800>;
+			height = <1280>;
+			stride = <(800 * 2)>;
+			format = "r5g6b5";
+		};
+	};
+
+	/* Источник затворов PERICFG/INFRACFG_AO — фиксированный 26 МГц "dummy26m" из mt6582.dtsi (имя зашито в clk-mt6582-gates.c). */
+	/* Заглушка для lima: MMPLL и мультиплексор MFG включил загрузчик, поэтому настоящих затворов тут нет */
+	gpu_clk: gpu-clk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <312000000>;
+		clock-output-names = "mfg-fixed";
+	};
+
+	/* eMMC (MSDC0): питание, пины и клок настроил LK; клоки здесь заглушки (реального CCF для MT6582 в mainline нет).
+	 * Источник MSDC30_0 = 200 МГц (CLK_CFG_2[26:24] = 1, как hclks[1] в стоковом sd.c). */
+	msdc_src: dummy-msdc-src {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <200000000>;
+	};
+
+	msdc_hclk: dummy-msdc-hclk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <100000000>;
+	};
+
+	/* USB: затворы/PLL включает phy-mt6582-usb (PERICFG), для glue-драйвера musb нужны заглушки клоков */
+	usb_clk: dummy-usb-clk {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <48000000>;
+	};
+
+	/* питание eMMC включено LK; mtk-sd берёт ocr_avail только из регулятора vmmc -> фиксированный 3.3 В */
+	mmc_vmmc: regulator-vmmc {
+		compatible = "regulator-fixed";
+		regulator-name = "emmc-vmmc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	soc {
+		usb_phy: usb-phy@11210800 {
+			compatible = "mediatek,mt6582-usb-phy";
+			reg = <0x11210800 0x100>, <0x10003000 0x100>;
+			#phy-cells = <0>;
+		};
+
+		usb0: usb@11200000 {
+			compatible = "mediatek,mtk-musb";
+			reg = <0x11200000 0x1000>;
+			interrupts = <GIC_SPI 32 IRQ_TYPE_LEVEL_LOW>;
+			interrupt-names = "mc";
+			clocks = <&usb_clk>, <&usb_clk>, <&usb_clk>;
+			clock-names = "main", "mcu", "univpll";
+			phys = <&usb_phy>;
+			dr_mode = "peripheral";
+			status = "okay";
+		};
+
+		/* --- Клоки: затворы PERICFG/INFRACFG_AO (источник частоты — заглушка dummy26m) --- */
+		infracfg: syscon@10001000 {
+			compatible = "mediatek,mt6582-infracfg", "syscon";
+			reg = <0x10001000 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		pericfg: syscon@10003000 {
+			compatible = "mediatek,mt6582-pericfg", "syscon";
+			reg = <0x10003000 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		/* --- PMIC MT6323 по PMIC wrapper (SPI-мост); LK уже инициализировал pwrap --- */
+		pwrap: pwrap@1000d000 {
+			compatible = "mediatek,mt6582-pwrap";
+			reg = <0x1000d000 0x1000>;
+			reg-names = "pwrap";
+			interrupts = <GIC_SPI 115 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&uart_clk>, <&infracfg CLK_INFRA_PMICWRAP>;
+			clock-names = "spi", "wrap";
+
+			/* линия прерывания PMIC -> SoC (EINT) пока не описана: MFD работает без IRQ */
+			pmic: mt6323 {
+				compatible = "mediatek,mt6323";
+
+				rtc {
+					compatible = "mediatek,mt6323-rtc";
+					/* LK/Android хранят год как смещение от 1968: общая разметка, часы не портятся */
+					mediatek,year-base-1968;
+				};
+
+				power-controller {
+					compatible = "mediatek,mt6323-pwrc";
+				};
+
+				charger {
+					compatible = "jlinksz,mt6323-charger";
+				};
+
+				regulators {
+					compatible = "mediatek,mt6323-regulator";
+
+					vcn18: ldo_vcn18 {
+						regulator-name = "vcn18";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+					};
+					vcn28: ldo_vcn28 {
+						regulator-name = "vcn28";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <2800000>;
+					};
+					vcn33_bt: ldo_vcn33_bt {
+						regulator-name = "vcn33_bt";
+						regulator-min-microvolt = <3300000>;
+						regulator-max-microvolt = <3600000>;
+					};
+					/* питание тачскрина (в Android включается драйвером tpd: hwPowerOn(VGP1, 2.8 В)) */
+					vgp1: ldo_vgp1 {
+						regulator-name = "vgp1";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <2800000>;
+						regulator-always-on;
+					};
+					vcn33_wifi: ldo_vcn33_wifi {
+						regulator-name = "vcn33_wifi";
+						regulator-min-microvolt = <3300000>;
+						regulator-max-microvolt = <3600000>;
+					};
+				};
+			};
+		};
+
+		/* --- CONSYS (Wi-Fi/BT/GPS/FM на кристалле) --- */
+		conn_pd: power-controller@10006000 {
+			compatible = "mediatek,mt6582-conn-pd";
+			reg = <0x10006000 0x1000>;
+			mediatek,infracfg = <&infracfg>;
+			#power-domain-cells = <0>;
+		};
+
+		/* --- GPU Mali-400 MP2 (MFG): питание через SPM, затвор G3D_CONFIG; MMPLL/мультиплексор оставлены загрузчиком --- */
+		mfg_pd: power-controller@13000000 {
+			compatible = "mediatek,mt6582-mfg-pd";
+			reg = <0x13000000 0x100>, <0x10006000 0x1000>;	/* первым — G3D_CONFIG (имя устройства), вторым — SPM */
+			#power-domain-cells = <0>;
+		};
+
+		gpu: gpu@13010000 {
+			compatible = "mediatek,mt6582-mali", "arm,mali-400";
+			reg = <0x13010000 0x10000>;
+			interrupts = <GIC_SPI 170 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 171 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 172 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 173 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 174 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 175 IRQ_TYPE_LEVEL_LOW>;
+			interrupt-names = "gp", "gpmmu", "pp0", "ppmmu0", "pp1", "ppmmu1";
+			clocks = <&gpu_clk>, <&gpu_clk>;
+			clock-names = "bus", "core";
+			power-domains = <&mfg_pd>;
+		};
+
+		btif: btif@1100c000 {
+			compatible = "mediatek,btif";
+			reg = <0x1100c000 0x1000>;
+			interrupts = <GIC_SPI 50 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&pericfg CLK_PERI_BTIF>, <&pericfg CLK_PERI_AP_DMA>;
+			clock-names = "btifc", "apdmac";
+		};
+
+		btif_tx: btif_tx@11000780 {
+			compatible = "mediatek,btif_tx";
+			reg = <0x11000780 0x80>;
+			interrupts = <GIC_SPI 71 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		btif_rx: btif_rx@11000800 {
+			compatible = "mediatek,btif_rx";
+			reg = <0x11000800 0x80>;
+			interrupts = <GIC_SPI 72 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		consys: connectivity@18070000 {
+			compatible = "mediatek,mt6582-consys";
+			reg = <0x18070000 0x1000>, <0x10000000 0x2000>;
+			/* CONN2AP BTIF wakeup: IRQ 217 в /proc/interrupts штатного ядра = GIC SPI 185 */
+			interrupts = <GIC_SPI 185 IRQ_TYPE_LEVEL_LOW>;
+			power-domains = <&conn_pd>;
+			clocks = <&infracfg CLK_INFRA_CONNMCU>;
+			clock-names = "consysbus";
+			vcn18-supply = <&vcn18>;
+			vcn28-supply = <&vcn28>;
+			vcn33_bt-supply = <&vcn33_bt>;
+			vcn33_wifi-supply = <&vcn33_wifi>;
+			mediatek,pwrap-regmap = <&pwrap>;
+			memory-region = <&consys_emi>;
+		};
+
+		/* Клавиатура: матрица MT6582 = 8 строк x 9 столбцов, в KP_MEM по 16 бит (ключ = row*9+col, как в mt6779-keypad).
+		 * VOL- замыкает весь столбец 0 (все строки) — достаточно привязать (0,0). VOL+ в KP/GPIO не найдена (см. docs/HARDWARE.md);
+		 * строк указано 9, чтобы мусорные биты MEM5[15:8] не выходили за таблицу клавиш. */
+		keypad: keypad@10011000 {
+			compatible = "mediatek,mt6779-keypad";
+			reg = <0x10011000 0x1000>;
+			interrupts = <GIC_SPI 116 IRQ_TYPE_EDGE_FALLING>;
+			clocks = <&infracfg CLK_INFRA_KP>;
+			clock-names = "kpd";
+			keypad,num-rows = <9>;
+			keypad,num-columns = <9>;
+			debounce-delay-ms = <16>;
+			linux,keymap = <MATRIX_KEY(0, 0, KEY_VOLUMEDOWN)>;
+		};
+
+		/* Звук: AFE MT6582 + аналоговая часть PMIC MT6323; динамик = внешний усилитель на GPIO 119 */
+		audio: audio@11220000 {
+			compatible = "jlinksz,mt6582-afe";
+			reg = <0x11220000 0x1000>;
+			jlinksz,gpio-phys = <0x10005000>;
+			interrupts = <GIC_SPI 104 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg CLK_INFRA_AUDIO>;
+			clock-names = "audio";
+			mediatek,pmic = <&pmic>;
+		};
+
+		wifi: wifi@180f0000 {
+			compatible = "mediatek,wifi";
+			reg = <0x180f0000 0x10000>;
+			/* WF_HIF_IRQ_ID = 216 в downstream x_define_irq.h (L,LEVEL) -> SPI 184; без DMA — PIO */
+			interrupts = <GIC_SPI 184 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		/* --- pinmux: I2C0 (SDA0/SCL0 = GPIO84/85, режим 1), RST тача = GPIO14 --- */
+		pinmux@10005000 {
+			compatible = "jlinksz,zh960-pinmux";
+			reg = <0x10005000 0x1000>;
+			jlinksz,pins = <84 1>, <85 1>, <14 0>, <2 0>,
+				<72 1>, <73 1>, <74 1>, <75 1>, <76 1>, <77 1>, <78 1>, <79 1>,	/* KP (VOL- = KCOL0/KROW0 = 74/75) */
+				<90 1>;	/* DISP_PWM — ШИМ подсветки (BLS); VOL+ = HOMEKEY PMIC, не KP */
+		};
+
+		/* --- GPIO: банк 0 (пины 0..31): DIN 0x500, DOUT set/clr 0x404/0x408, DIR set/clr 0x004/0x008 --- */
+		gpio0: gpio@10005000 {
+			compatible = "brcm,bcm6345-gpio";
+			reg-names = "dat", "set", "clr", "dirout", "dirin";
+			reg = <0x10005500 4>, <0x10005404 4>, <0x10005408 4>, <0x10005004 4>, <0x10005008 4>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <32>;
+			native-endian;
+		};
+
+		/* --- I2C0: тачскрин Silead GSL1680 (адрес 0x40, RST = GPIO14), канал APDMA 0x11000200 --- */
+		i2c0: i2c@11007000 {
+			compatible = "mediatek,mt6589-i2c";
+			reg = <0x11007000 0x70>, <0x11000200 0x80>;
+			interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&pericfg CLK_PERI_I2C0>, <&pericfg CLK_PERI_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <300000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			touchscreen@40 {
+				compatible = "silead,gsl1680";
+				reg = <0x40>;
+				power-gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>;
+				vddio-supply = <&vgp1>;
+				avdd-supply = <&vgp1>;
+				firmware-name = "gsl1680-zh960.fw";
+				touchscreen-size-x = <1600>;	/* по измерению углов: X 12..1591, Y 23..878 в системе, совпадающей с ландшафтным видом */
+				touchscreen-size-y = <900>;
+				/* сырые оси = вид в альбоме (X вправо, Y вниз; углы TL 22,31 / TR 1493,24 / BL 9,859 / BR 1548,865).
+				 * Панель по природе портретная, а phoc вращает тач вместе с выводом — приводим тач к системе панели: u = rawY, v = 1600-rawX */
+				touchscreen-inverted-x;
+				touchscreen-swapped-x-y;
+				silead,max-fingers = <5>;
+			};
+		};
+
+		/* --- I2C2: датчики и мост панели (на стоке: KXTIK1004 0x0f, msa 0x13, LIS3DH 0x19, mir3da 0x26, ICN6201 0x2d, HM8005 0x3b) ---
+		 * Реально используется mir3da (MiraMEMS NSA/DA213-семейство: WHO_AM_I 0x13 в регистре 0x01 — совместим с mainline da280/da217; проверено чтением i2c).
+		 * Пины SDA/SCL, скорее всего, уже включены LK (он же инициализирует ICN6201); если шина молчит — добавить в pinmux. */
+		i2c2: i2c@11009000 {
+			compatible = "mediatek,mt6589-i2c";
+			reg = <0x11009000 0x70>, <0x11000300 0x80>;
+			interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&pericfg CLK_PERI_I2C2>, <&pericfg CLK_PERI_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <100000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			accelerometer@26 {
+				compatible = "miramems,da217";
+				reg = <0x26>;
+				/* из стока: /sys/class/misc/gsensor/direction = 6 (MTK: sign {1,-1,-1}, map X,Y,Z), экран natural = портрет 800x1280;
+				 * подтверждено: лёжа экраном вверх сырой Z ≈ -3950 (=-1g) -> в системе устройства +1g */
+				mount-matrix = "1", "0", "0",
+					       "0", "-1", "0",
+					       "0", "0", "-1";
+			};
+		};
+
+		/* --- вывод: слой 2 OVL, конвейер до панели настроен LK --- */
+		display: display@14007000 {
+			compatible = "jlinksz,mt6582-ovl-drm";
+			reg = <0x14007000 0x1000>, <0x1400e000 0x40>;	/* OVL, MM_MUTEX0 (MUTEX3 — у подсветки) */
+			backlight = <&backlight>;
+		};
+
+		/* --- подсветка: ШИМ блока BLS (0x1400A000) -> пад GPIO90 (DISP_PWM); теневые регистры защёлкивает MM_MUTEX3 --- */
+		backlight: backlight@1400a000 {
+			compatible = "jlinksz,mt6582-bls-backlight";
+			reg = <0x1400a000 0x400>, <0x1400e080 0x20>;	/* BLS, MM_MUTEX3 */
+		};
+
+		mmc0: mmc@11230000 {
+			compatible = "mediatek,mt8135-mmc";   /* MSDC v1 (MT6589/MT6582) — в mainline покрыт mt8135 */
+			reg = <0x11230000 0x1000>;
+			interrupts = <GIC_SPI 39 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&msdc_src>, <&msdc_hclk>;
+			clock-names = "source", "hclk";
+			vmmc-supply = <&mmc_vmmc>;
+			bus-width = <8>;
+			max-frequency = <50000000>;	/* HS52: источник 200 МГц (как hclks[] стока) / 4; было 12,5 МГц = 11 МБ/с */
+			cap-mmc-highspeed;
+			non-removable;
+			no-sd;
+			no-sdio;
+			status = "okay";
+		};
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x3c000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* 1 МиБ ОЗУ под общую память CONSYS<->AP (в MT6582 окно отображает регистр 0x10001310); ниже границы RAM, чтобы ядро не трогало */
+		/* pstore/ramoops: журнал паники и консоль переживают перезагрузку (WDT/паника) — /sys/fs/pstore */
+		ramoops@baf00000 {
+			compatible = "ramoops";
+			reg = <0xbaf00000 0x100000>;
+			record-size = <0x20000>;
+			console-size = <0x40000>;
+			pmsg-size = <0x20000>;
+		};
+
+		consys_emi: consys@bb000000 {
+			reg = <0xbb000000 0x100000>;
+			no-map;
+		};
+
+		/* hole the Android kernel does not use as RAM (modem/connsys/ccci?) */
+		lk_reserved@bc000000 {
+			reg = <0xbc000000 0x1800000>;
+			no-map;
+		};
+
+		lk_gap@be200000 {
+			reg = <0xbe200000 0x100000>;
+			no-map;
+		};
+
+		/* Android-ядро: mtkfb smem_start=0xbe300000, ARGB8888, 3 буфера; LK до ядра: RGB565 в 0xbe300000 и 0xbe4f4000 */
+		framebuffer_reserved: framebuffer@be300000 {
+			reg = <0xbe300000 0x1d00000>;
+			no-map;
+		};
+	};
+};
+
+/* uart0 не используется (консоль не выведена): в mt6582.dtsi у него нет клока "bus", без которого 8250_mtk не стартует */

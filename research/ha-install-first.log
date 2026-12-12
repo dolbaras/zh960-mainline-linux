@@ -1,0 +1,869 @@
+Collecting homeassistant
+  Using cached homeassistant-2026.12.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting aiodns==4.0.4 (from homeassistant)
+  Downloading aiodns-4.0.4-py3-none-any.whl.metadata (9.0 kB)
+Collecting aiogithubapi==26.0.0 (from homeassistant)
+  Downloading aiogithubapi-26.0.0-py3-none-any.whl.metadata (4.1 kB)
+Collecting aiohttp==3.14.5 (from homeassistant)
+  Downloading aiohttp-3.14.5-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (8.3 kB)
+Collecting aiohttp_cors==0.8.1 (from homeassistant)
+  Downloading aiohttp_cors-0.8.1-py3-none-any.whl.metadata (20 kB)
+Collecting aiohttp-fast-zlib==0.3.0 (from homeassistant)
+  Downloading aiohttp_fast_zlib-0.3.0-py3-none-any.whl.metadata (5.7 kB)
+Collecting aiohttp-asyncmdnsresolver==0.2.0 (from homeassistant)
+  Downloading aiohttp_asyncmdnsresolver-0.2.0-py3-none-any.whl.metadata (5.2 kB)
+Collecting aiozoneinfo==0.2.3 (from homeassistant)
+  Downloading aiozoneinfo-0.2.3-py3-none-any.whl.metadata (5.4 kB)
+Collecting annotatedyaml==1.0.2 (from homeassistant)
+  Downloading annotatedyaml-1.0.2-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (4.2 kB)
+Collecting astral==2.2 (from homeassistant)
+  Downloading astral-2.2-py2.py3-none-any.whl.metadata (1.5 kB)
+Collecting async-interrupt==1.2.2 (from homeassistant)
+  Downloading async_interrupt-1.2.2-py3-none-any.whl.metadata (4.9 kB)
+Collecting attrs==26.1.0 (from homeassistant)
+  Downloading attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting atomicwrites-homeassistant==1.4.1 (from homeassistant)
+  Downloading atomicwrites_homeassistant-1.4.1-py2.py3-none-any.whl.metadata (6.0 kB)
+Collecting audioop-lts==0.2.2 (from homeassistant)
+  Downloading audioop_lts-0.2.2.tar.gz (30 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting awesomeversion==25.8.0 (from homeassistant)
+  Downloading awesomeversion-25.8.0-py3-none-any.whl.metadata (9.8 kB)
+Collecting bcrypt==5.0.0 (from homeassistant)
+  Downloading bcrypt-5.0.0.tar.gz (25 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting certifi>=2021.5.30 (from homeassistant)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting ciso8601==2.4.1 (from homeassistant)
+  Downloading ciso8601-2.4.1.tar.gz (28 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting cronsim==2.8 (from homeassistant)
+  Downloading cronsim-2.8-py3-none-any.whl.metadata (6.9 kB)
+Collecting fnv-hash-fast==2.0.3 (from homeassistant)
+  Downloading fnv_hash_fast-2.0.3.tar.gz (5.8 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting hass-nabucasa==2.9.1 (from homeassistant)
+  Downloading hass_nabucasa-2.9.1-py3-none-any.whl.metadata (4.5 kB)
+Collecting httpx2==2.14.0 (from homeassistant)
+  Downloading httpx2-2.14.0-py3-none-any.whl.metadata (10 kB)
+Collecting home-assistant-bluetooth==2.0.0 (from homeassistant)
+  Downloading home_assistant_bluetooth-2.0.0-py3-none-any.whl.metadata (5.4 kB)
+Collecting ifaddr==0.2.0 (from homeassistant)
+  Downloading ifaddr-0.2.0-py3-none-any.whl.metadata (4.9 kB)
+Collecting Jinja2==3.1.6 (from homeassistant)
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting lru-dict==1.4.1 (from homeassistant)
+  Downloading lru_dict-1.4.1.tar.gz (13 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting PyJWT==2.15.1 (from homeassistant)
+  Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+Collecting cryptography==50.0.2 (from homeassistant)
+  Downloading cryptography-50.0.2.tar.gz (880 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 880.6/880.6 kB 2.9 MB/s  0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: still running...
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting Pillow==13.0.0 (from homeassistant)
+  Downloading pillow-13.0.0.tar.gz (47.1 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 47.1/47.1 MB 17.5 MB/s  0:00:02
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting propcache==0.5.4 (from homeassistant)
+  Downloading propcache-0.5.4-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (25 kB)
+Collecting pyopenssl==26.4.0 (from homeassistant)
+  Downloading pyopenssl-26.4.0-py3-none-any.whl.metadata (22 kB)
+Collecting pyserial==3.5 (from homeassistant)
+  Downloading pyserial-3.5-py2.py3-none-any.whl.metadata (1.6 kB)
+Collecting orjson==3.13.0 (from homeassistant)
+  Downloading orjson-3.13.0.tar.gz (2.7 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.7/2.7 MB 8.3 MB/s  0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: packaging>=23.1 in ./opt/ha/lib/python3.14/site-packages (from homeassistant) (26.4)
+Collecting psutil-home-assistant==0.0.1 (from homeassistant)
+  Downloading psutil_home_assistant-0.0.1-py3-none-any.whl.metadata (882 bytes)
+Collecting python-slugify==9.2.0 (from homeassistant)
+  Downloading python_slugify-9.2.0-py3-none-any.whl.metadata (13 kB)
+Collecting PyYAML==6.0.3 (from homeassistant)
+  Downloading pyyaml-6.0.3.tar.gz (130 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting requests==2.34.2 (from homeassistant)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting securetar==2026.10.0 (from homeassistant)
+  Downloading securetar-2026.10.0-py3-none-any.whl.metadata (6.9 kB)
+Collecting SQLAlchemy==2.1.9 (from homeassistant)
+  Downloading sqlalchemy-2.1.9-py3-none-any.whl.metadata (9.7 kB)
+Collecting standard-aifc==3.13.0 (from homeassistant)
+  Downloading standard_aifc-3.13.0-py3-none-any.whl.metadata (969 bytes)
+Collecting standard-telnetlib==3.13.0 (from homeassistant)
+  Downloading standard_telnetlib-3.13.0-py3-none-any.whl.metadata (868 bytes)
+Collecting truststore==0.10.4 (from homeassistant)
+  Downloading truststore-0.10.4-py3-none-any.whl.metadata (4.4 kB)
+Collecting typing-extensions<5.0,>=4.16.0 (from homeassistant)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting ulid-transform==2.2.9 (from homeassistant)
+  Downloading ulid_transform-2.2.9-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (6.0 kB)
+Collecting urllib3>=2.0 (from homeassistant)
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting uv==0.13.8 (from homeassistant)
+  Downloading uv-0.13.8-py3-none-manylinux_2_17_armv7l.manylinux2014_armv7l.musllinux_1_1_armv7l.whl.metadata (11 kB)
+Collecting probatio==0.13.0 (from homeassistant)
+  Downloading probatio-0.13.0-py3-none-any.whl.metadata (10 kB)
+Collecting yarl==1.25.1 (from homeassistant)
+  Downloading yarl-1.25.1-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (111 kB)
+Collecting webrtc-models==0.3.0 (from homeassistant)
+  Downloading webrtc_models-0.3.0-py3-none-any.whl.metadata (2.9 kB)
+Collecting zeroconf==0.154.0 (from homeassistant)
+  Downloading zeroconf-0.154.0-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (5.9 kB)
+Collecting pycares<6,>=5.0.0 (from aiodns==4.0.4->homeassistant)
+  Downloading pycares-5.2.1.tar.gz (723 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 723.8/723.8 kB 2.9 MB/s  0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting backoff<3 (from aiogithubapi==26.0.0->homeassistant)
+  Downloading backoff-2.2.1-py3-none-any.whl.metadata (14 kB)
+Collecting aiohappyeyeballs>=2.5.0 (from aiohttp==3.14.5->homeassistant)
+  Downloading aiohappyeyeballs-2.7.1-py3-none-any.whl.metadata (5.9 kB)
+Collecting aiosignal>=1.4.0 (from aiohttp==3.14.5->homeassistant)
+  Downloading aiosignal-1.4.0-py3-none-any.whl.metadata (3.7 kB)
+Collecting frozenlist>=1.1.1 (from aiohttp==3.14.5->homeassistant)
+  Downloading frozenlist-1.8.0-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (20 kB)
+Collecting multidict<8.0,>=4.5 (from aiohttp==3.14.5->homeassistant)
+  Downloading multidict-7.2.1-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (6.1 kB)
+Collecting idna>=2.0 (from yarl==1.25.1->homeassistant)
+  Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+Collecting tzdata>=2024.1 (from aiozoneinfo==0.2.3->homeassistant)
+  Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+Collecting voluptuous>0.15 (from annotatedyaml==1.0.2->homeassistant)
+  Downloading voluptuous-0.16.0-py3-none-any.whl.metadata (20 kB)
+Collecting pytz (from astral==2.2->homeassistant)
+  Downloading pytz-2026.6-py2.py3-none-any.whl.metadata (22 kB)
+Collecting cffi>=2.0.0 (from cryptography==50.0.2->homeassistant)
+  Using cached cffi-2.1.1-cp314-cp314-linux_armv7l.whl
+Collecting fnvhash<0.3,>=0.1 (from fnv-hash-fast==2.0.3->homeassistant)
+  Downloading fnvhash-0.2.1-py3-none-any.whl.metadata (1.6 kB)
+Collecting acme==5.7.0 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading acme-5.7.0-py3-none-any.whl.metadata (1.3 kB)
+Collecting grpcio<2,>=1.75.1 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading grpcio-1.86.0-cp314-cp314-linux_armv7l.whl.metadata (3.8 kB)
+Collecting icmplib<4,>=3 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading icmplib-3.0.4-py3-none-any.whl.metadata (19 kB)
+Collecting josepy<3,>=2 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading josepy-2.3.0-py3-none-any.whl.metadata (1.6 kB)
+Collecting pycognito==2024.5.1 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading pycognito-2024.5.1-py3-none-any.whl.metadata (24 kB)
+Collecting snitun==0.47.0 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading snitun-0.47.0-py3-none-any.whl.metadata (10 kB)
+Collecting sentence-stream<2,>=1.2.0 (from hass-nabucasa==2.9.1->homeassistant)
+  Downloading sentence_stream-1.4.0-py3-none-any.whl.metadata (5.2 kB)
+Collecting charset_normalizer<4,>=2 (from requests==2.34.2->homeassistant)
+  Downloading charset_normalizer-3.5.3-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (43 kB)
+Collecting mashumaro~=3.13 (from webrtc-models==0.3.0->homeassistant)
+  Downloading mashumaro-3.23-py3-none-any.whl.metadata (22 kB)
+Collecting pyrfc3339 (from acme==5.7.0->hass-nabucasa==2.9.1->homeassistant)
+  Downloading pyrfc3339-2.1.2-py3-none-any.whl.metadata (4.2 kB)
+Collecting habluetooth>=4.0 (from home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading habluetooth-7.2.1-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (5.4 kB)
+Collecting anyio>=4.10 (from httpx2==2.14.0->homeassistant)
+  Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.14.0 (from httpx2==2.14.0->homeassistant)
+  Downloading httpcore2-2.14.0-py3-none-any.whl.metadata (27 kB)
+Collecting h11>=0.16 (from httpcore2==2.14.0->httpx2==2.14.0->homeassistant)
+  Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting MarkupSafe>=2.0 (from Jinja2==3.1.6->homeassistant)
+  Downloading markupsafe-3.0.4-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (2.7 kB)
+Collecting psutil (from psutil-home-assistant==0.0.1->homeassistant)
+  Downloading psutil-7.2.2.tar.gz (493 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting boto3>=1.10.49 (from pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading boto3-1.44.19-py3-none-any.whl.metadata (7.6 kB)
+Collecting envs>=1.3 (from pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading envs-1.4-py3-none-any.whl.metadata (842 bytes)
+Collecting text-unidecode>=1.3 (from python-slugify==9.2.0->homeassistant)
+  Downloading text_unidecode-1.3-py2.py3-none-any.whl.metadata (2.4 kB)
+Collecting PyNaCl (from securetar==2026.10.0->homeassistant)
+  Downloading pynacl-1.6.2.tar.gz (3.5 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.5/3.5 MB 12.0 MB/s  0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting standard-chunk (from standard-aifc==3.13.0->homeassistant)
+  Downloading standard_chunk-3.13.0-py3-none-any.whl.metadata (860 bytes)
+Collecting regex>=2024.11.6 (from sentence-stream<2,>=1.2.0->hass-nabucasa==2.9.1->homeassistant)
+  Downloading regex-2026.12.2.tar.gz (425 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting botocore<1.45.0,>=1.44.19 (from boto3>=1.10.49->pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading botocore-1.44.19-py3-none-any.whl.metadata (5.6 kB)
+Collecting jmespath<2.0.0,>=0.7.1 (from boto3>=1.10.49->pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading jmespath-1.1.0-py3-none-any.whl.metadata (7.6 kB)
+Collecting s3transfer<0.20.0,>=0.19.0 (from boto3>=1.10.49->pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading s3transfer-0.19.3-py3-none-any.whl.metadata (1.7 kB)
+Collecting python-dateutil<3.0.0,>=2.1 (from botocore<1.45.0,>=1.44.19->boto3>=1.10.49->pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl.metadata (8.4 kB)
+Collecting six>=1.5 (from python-dateutil<3.0.0,>=2.1->botocore<1.45.0,>=1.44.19->boto3>=1.10.49->pycognito==2024.5.1->hass-nabucasa==2.9.1->homeassistant)
+  Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+Collecting pycparser (from cffi>=2.0.0->cryptography==50.0.2->homeassistant)
+  Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Collecting bleak>=3.0.2 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading bleak-3.1.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting bleak-retry-connector>=4.7.1 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading bleak_retry_connector-4.7.1-py3-none-any.whl.metadata (7.3 kB)
+Collecting bluetooth-adapters>=2.4.0 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading bluetooth_adapters-2.4.0-py3-none-any.whl.metadata (5.3 kB)
+Collecting bluetooth-auto-recovery>=1.6.4 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading bluetooth_auto_recovery-1.6.4-py3-none-any.whl.metadata (5.5 kB)
+Collecting bluetooth-data-tools>=1.29.24 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading bluetooth_data_tools-1.29.24-cp314-cp314-musllinux_1_2_armv7l.whl.metadata (7.4 kB)
+Collecting btsocket>=0.3.0 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading btsocket-0.3.0-py2.py3-none-any.whl.metadata (7.0 kB)
+Collecting dbus-fast>=5.2.0 (from habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading dbus_fast-5.2.0.tar.gz (86 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting aiooui>=0.1.1 (from bluetooth-adapters>=2.4.0->habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading aiooui-0.1.11-py3-none-any.whl.metadata (6.5 kB)
+Collecting uart-devices>=0.1.0 (from bluetooth-adapters>=2.4.0->habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading uart_devices-0.1.1-py3-none-any.whl.metadata (4.9 kB)
+Collecting usb-devices>=0.4.5 (from bluetooth-adapters>=2.4.0->habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading usb_devices-0.5.1-py3-none-any.whl.metadata (5.3 kB)
+Collecting PyRIC>=0.1.6.3 (from bluetooth-auto-recovery>=1.6.4->habluetooth>=4.0->home-assistant-bluetooth==2.0.0->homeassistant)
+  Downloading PyRIC-0.1.6.3.tar.gz (870 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 870.4/870.4 kB 4.4 MB/s  0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Using cached homeassistant-2026.12.0-py3-none-any.whl (71.7 MB)
+Downloading aiodns-4.0.4-py3-none-any.whl (12 kB)
+Downloading aiogithubapi-26.0.0-py3-none-any.whl (72 kB)
+Downloading aiohttp-3.14.5-cp314-cp314-musllinux_1_2_armv7l.whl (1.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.9/1.9 MB 4.9 MB/s  0:00:00
+Downloading yarl-1.25.1-cp314-cp314-musllinux_1_2_armv7l.whl (107 kB)
+Downloading aiohttp_asyncmdnsresolver-0.2.0-py3-none-any.whl (10 kB)
+Downloading aiohttp_cors-0.8.1-py3-none-any.whl (25 kB)
+Downloading aiohttp_fast_zlib-0.3.0-py3-none-any.whl (8.6 kB)
+Downloading aiozoneinfo-0.2.3-py3-none-any.whl (8.0 kB)
+Downloading annotatedyaml-1.0.2-cp314-cp314-musllinux_1_2_armv7l.whl (65 kB)
+Downloading astral-2.2-py2.py3-none-any.whl (30 kB)
+Downloading async_interrupt-1.2.2-py3-none-any.whl (8.9 kB)
+Downloading atomicwrites_homeassistant-1.4.1-py2.py3-none-any.whl (7.1 kB)
+Downloading attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading awesomeversion-25.8.0-py3-none-any.whl (15 kB)
+Downloading cronsim-2.8-py3-none-any.whl (14 kB)
+Downloading hass_nabucasa-2.9.1-py3-none-any.whl (104 kB)
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading webrtc_models-0.3.0-py3-none-any.whl (7.5 kB)
+Downloading acme-5.7.0-py3-none-any.whl (95 kB)
+Downloading home_assistant_bluetooth-2.0.0-py3-none-any.whl (7.9 kB)
+Downloading httpx2-2.14.0-py3-none-any.whl (96 kB)
+Downloading httpcore2-2.14.0-py3-none-any.whl (84 kB)
+Downloading ifaddr-0.2.0-py3-none-any.whl (12 kB)
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Downloading probatio-0.13.0-py3-none-any.whl (238 kB)
+Downloading propcache-0.5.4-cp314-cp314-musllinux_1_2_armv7l.whl (216 kB)
+Downloading psutil_home_assistant-0.0.1-py3-none-any.whl (6.3 kB)
+Downloading pycognito-2024.5.1-py3-none-any.whl (26 kB)
+Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+Downloading pyopenssl-26.4.0-py3-none-any.whl (56 kB)
+Downloading pyserial-3.5-py2.py3-none-any.whl (90 kB)
+Downloading python_slugify-9.2.0-py3-none-any.whl (17 kB)
+Downloading securetar-2026.10.0-py3-none-any.whl (21 kB)
+Downloading snitun-0.47.0-py3-none-any.whl (72 kB)
+Downloading sqlalchemy-2.1.9-py3-none-any.whl (2.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 7.1 MB/s  0:00:00
+Downloading standard_aifc-3.13.0-py3-none-any.whl (10 kB)
+Downloading standard_telnetlib-3.13.0-py3-none-any.whl (10.0 kB)
+Downloading truststore-0.10.4-py3-none-any.whl (18 kB)
+Downloading ulid_transform-2.2.9-cp314-cp314-musllinux_1_2_armv7l.whl (877 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 877.3/877.3 kB 4.2 MB/s  0:00:00
+Downloading uv-0.13.8-py3-none-manylinux_2_17_armv7l.manylinux2014_armv7l.musllinux_1_1_armv7l.whl (17.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 17.9/17.9 MB 4.2 MB/s  0:00:04
+Downloading zeroconf-0.154.0-cp314-cp314-musllinux_1_2_armv7l.whl (1.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 4.0 MB/s  0:00:00
+Downloading backoff-2.2.1-py3-none-any.whl (15 kB)
+Downloading charset_normalizer-3.5.3-cp314-cp314-musllinux_1_2_armv7l.whl (240 kB)
+Downloading fnvhash-0.2.1-py3-none-any.whl (18 kB)
+Downloading grpcio-1.86.0-cp314-cp314-linux_armv7l.whl (6.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.6/6.6 MB 8.9 MB/s  0:00:00
+Downloading icmplib-3.0.4-py3-none-any.whl (30 kB)
+Downloading idna-3.21-py3-none-any.whl (69 kB)
+Downloading josepy-2.3.0-py3-none-any.whl (29 kB)
+Downloading mashumaro-3.23-py3-none-any.whl (78 kB)
+Downloading multidict-7.2.1-cp314-cp314-musllinux_1_2_armv7l.whl (459 kB)
+Downloading sentence_stream-1.4.0-py3-none-any.whl (14 kB)
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Downloading aiohappyeyeballs-2.7.1-py3-none-any.whl (15 kB)
+Downloading aiosignal-1.4.0-py3-none-any.whl (7.5 kB)
+Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading boto3-1.44.19-py3-none-any.whl (140 kB)
+Downloading botocore-1.44.19-py3-none-any.whl (17.5 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 17.5/17.5 MB 10.5 MB/s  0:00:01
+Downloading jmespath-1.1.0-py3-none-any.whl (20 kB)
+Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl (229 kB)
+Downloading s3transfer-0.19.3-py3-none-any.whl (90 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Downloading envs-1.4-py3-none-any.whl (10 kB)
+Downloading frozenlist-1.8.0-cp314-cp314-musllinux_1_2_armv7l.whl (240 kB)
+Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading habluetooth-7.2.1-cp314-cp314-musllinux_1_2_armv7l.whl (1.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.2/1.2 MB 4.2 MB/s  0:00:00
+Downloading bleak-3.1.0-py3-none-any.whl (176 kB)
+Downloading bleak_retry_connector-4.7.1-py3-none-any.whl (19 kB)
+Downloading bluetooth_adapters-2.4.0-py3-none-any.whl (20 kB)
+Downloading aiooui-0.1.11-py3-none-any.whl (343 kB)
+Downloading bluetooth_auto_recovery-1.6.4-py3-none-any.whl (13 kB)
+Downloading bluetooth_data_tools-1.29.24-cp314-cp314-musllinux_1_2_armv7l.whl (158 kB)
+Downloading btsocket-0.3.0-py2.py3-none-any.whl (14 kB)
+Downloading markupsafe-3.0.4-cp314-cp314-musllinux_1_2_armv7l.whl (22 kB)
+Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+Downloading text_unidecode-1.3-py2.py3-none-any.whl (78 kB)
+Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Downloading uart_devices-0.1.1-py3-none-any.whl (4.8 kB)
+Downloading usb_devices-0.5.1-py3-none-any.whl (5.4 kB)
+Downloading voluptuous-0.16.0-py3-none-any.whl (31 kB)
+Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+Downloading pyrfc3339-2.1.2-py3-none-any.whl (6.9 kB)
+Downloading pytz-2026.6-py2.py3-none-any.whl (506 kB)
+Downloading standard_chunk-3.13.0-py3-none-any.whl (4.9 kB)
+Building wheels for collected packages: audioop-lts, bcrypt, ciso8601, cryptography, fnv-hash-fast, lru-dict, orjson, Pillow, PyYAML, pycares, dbus-fast, PyRIC, regex, psutil, PyNaCl
+  Building wheel for audioop-lts (pyproject.toml): started
+  Building wheel for audioop-lts (pyproject.toml): finished with status 'done'
+  Created wheel for audioop-lts: filename=audioop_lts-0.2.2-cp313-abi3-linux_armv7l.whl size=79958 sha256=7d6f9b835e3aa4ddd64b655937c327a38af3e969da8250166c0c58bb1ae2e382
+  Stored in directory: /root/.cache/pip/wheels/18/aa/af/9a81da45c94fe57529c31c753fecf810b8380ba58b6272766a
+  Building wheel for bcrypt (pyproject.toml): started
+  Building wheel for bcrypt (pyproject.toml): still running...
+  Building wheel for bcrypt (pyproject.toml): still running...
+  Building wheel for bcrypt (pyproject.toml): still running...
+  Building wheel for bcrypt (pyproject.toml): finished with status 'done'
+  Created wheel for bcrypt: filename=bcrypt-5.0.0-cp314-cp314-linux_armv7l.whl size=254987 sha256=c678dd5cd76606bab4b5b8f92fa87de80329996512e97115d2a7fff936561e0a
+  Stored in directory: /root/.cache/pip/wheels/12/ff/ba/fd520015331d11df9dfe57234f946e25fd7a86b6ef88ba8bf8
+  Building wheel for ciso8601 (pyproject.toml): started
+  Building wheel for ciso8601 (pyproject.toml): finished with status 'done'
+  Created wheel for ciso8601: filename=ciso8601-2.4.1-cp314-cp314-linux_armv7l.whl size=40049 sha256=ac8af0eb4d3102124dedc4546a23c4f68ef1194d515d58398fd501707476a884
+  Stored in directory: /root/.cache/pip/wheels/bc/1b/bd/aa26abaef170bd10854ca9a07e0b957c173b32556f788742ab
+  Building wheel for cryptography (pyproject.toml): started
+  Building wheel for cryptography (pyproject.toml): still running...
+  Building wheel for cryptography (pyproject.toml): still running...
+  Building wheel for cryptography (pyproject.toml): still running...
+  Building wheel for cryptography (pyproject.toml): still running...
+  Building wheel for cryptography (pyproject.toml): finished with status 'done'
+  Created wheel for cryptography: filename=cryptography-50.0.2-cp314-abi3-linux_armv7l.whl size=1978057 sha256=fc804b93cc9e26a815d2f77f7d1ed112bb2a4c3b118b4ecf81a6bfc147e7c47f
+  Stored in directory: /root/.cache/pip/wheels/c6/af/ae/37cba33bec538eb839c21c29a5989341adb5a15690ad4c8c04
+  Building wheel for fnv-hash-fast (pyproject.toml): started
+  Building wheel for fnv-hash-fast (pyproject.toml): finished with status 'done'
+  Created wheel for fnv-hash-fast: filename=fnv_hash_fast-2.0.3-cp314-cp314-linux_armv7l.whl size=8302 sha256=8f57881e0e0d13569a7ae3fe0819cbac4b8e7b5c5a00c1b02c3728b77c872e45
+  Stored in directory: /root/.cache/pip/wheels/24/7f/ee/b2ee2b03ff091d74c08f99e12afc859aaa5245f8397da6cdc4
+  Building wheel for lru-dict (pyproject.toml): started
+  Building wheel for lru-dict (pyproject.toml): finished with status 'done'
+  Created wheel for lru-dict: filename=lru_dict-1.4.1-cp314-cp314-linux_armv7l.whl size=30529 sha256=5e6b312333a0ac1fb612650da4a46218a10bfe1a55b5a264ec8950ff24b56f91
+  Stored in directory: /root/.cache/pip/wheels/47/eb/d5/5cc3cf238d7eb3285e44ca6de2c0b82101bb45702db9cbdcdb
+  Building wheel for orjson (pyproject.toml): started
+  Building wheel for orjson (pyproject.toml): still running...
+  Building wheel for orjson (pyproject.toml): finished with status 'done'
+  Created wheel for orjson: filename=orjson-3.13.0-cp314-cp314-linux_armv7l.whl size=304724 sha256=e188ee0f7ed3717a134a72b6edb1030374ef4b442c5ee5548611b5166e3496a0
+  Stored in directory: /root/.cache/pip/wheels/d4/bb/c3/6d52df9246e8133906a8f54562ce8e1a182df0df093dd9c66d
+  Building wheel for Pillow (pyproject.toml): started
+  Building wheel for Pillow (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
+  
+  × Building wheel for Pillow (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [261 lines of output]
+      running bdist_wheel
+      running build
+      running build_py
+      creating build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PdfParser.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ContainerIO.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageFilter.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/MspImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageOps.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageDraw2.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/FontFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageFont.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GribStubImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/WmfImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageMorph.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageCms.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/IcoImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PcfFontFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GimpGradientFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageColor.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/TiffImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ExifTags.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/XbmImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PsdImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/report.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageTransform.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/MpegImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/TarIO.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/features.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/AvifImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/McIdasImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/FitsImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/MpoImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/Jpeg2KImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/SgiImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/SpiderImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImagePalette.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/JpegImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/MicImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/EpsImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PngImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/WebPImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/XVThumbImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/BlpImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PdfImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/WalImageFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PcxImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/FpxImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/BdfFontFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/TgaImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageTk.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageMode.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/BufrStubImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/__main__.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PaletteFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_deprecate.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PSDraw.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/SunImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageShow.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_binary.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_typing.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/Hdf5StubImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PixarImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/DdsImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImagePath.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImtImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_util.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageMath.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PcdImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/TiffTags.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/FtexImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/FliImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PpmImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageEnhance.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/JpegPresets.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/BmpImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageSequence.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageText.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageGrab.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageStat.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/CurImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageQt.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GbrImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GifImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/IcnsImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/PalmImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/Image.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/QoiImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageDraw.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/XpmImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_version.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageChops.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/ImageWin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GdImageFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/DcxImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/GimpPaletteFile.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_tkinter_finder.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/IptcImagePlugin.py -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/__init__.py -> build/lib.linux-armv7l-cpython-314/PIL
+      running egg_info
+      writing src/pillow.egg-info/PKG-INFO
+      writing dependency_links to src/pillow.egg-info/dependency_links.txt
+      writing requirements to src/pillow.egg-info/requires.txt
+      writing top-level names to src/pillow.egg-info/top_level.txt
+      reading manifest file 'src/pillow.egg-info/SOURCES.txt'
+      reading manifest template 'MANIFEST.in'
+      warning: no files found matching '*.c'
+      warning: no files found matching '*.h'
+      warning: no files found matching '*.sh'
+      warning: no files found matching '*.txt'
+      warning: no files found matching '.flake8'
+      warning: no directories found matching '.claude'
+      warning: no previously-included files found matching '.clang-format'
+      warning: no previously-included files found matching '.coveragerc'
+      warning: no previously-included files found matching '.editorconfig'
+      warning: no previously-included files found matching '.readthedocs.yml'
+      warning: no previously-included files found matching 'codecov.yml'
+      warning: no previously-included files found matching 'renovate.json'
+      warning: no previously-included files found matching 'Tests/images/README.md'
+      warning: no previously-included files found matching 'Tests/images/crash*.tif'
+      warning: no previously-included files found matching 'Tests/images/string_dimension.tiff'
+      warning: no previously-included files matching '.git*' found anywhere in distribution
+      warning: no previously-included files matching '*.so' found anywhere in distribution
+      no previously-included directories found matching '.ci'
+      no previously-included directories found matching 'wheels'
+      no previously-included directories found matching 'winbuild/build'
+      no previously-included directories found matching 'winbuild/depends'
+      no previously-included directories found matching 'Tests/errors'
+      no previously-included directories found matching 'Tests/images/jpeg2000'
+      no previously-included directories found matching 'Tests/images/msp'
+      no previously-included directories found matching 'Tests/images/picins'
+      no previously-included directories found matching 'Tests/images/sunraster'
+      no previously-included directories found matching 'Tests/test-images'
+      adding license file 'LICENSE'
+      writing manifest file 'src/pillow.egg-info/SOURCES.txt'
+      copying src/PIL/_avif.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imaging.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imagingcms.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imagingft.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imagingmath.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imagingmorph.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_imagingtk.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/_webp.pyi -> build/lib.linux-armv7l-cpython-314/PIL
+      copying src/PIL/py.typed -> build/lib.linux-armv7l-cpython-314/PIL
+      running build_clib
+      building 'pil_imaging_mode' library
+      cc -fno-strict-overflow -Wsign-compare -DNDEBUG -g -O3 -Wall -fPIC -c src/libImaging/Mode.c -o build/temp.linux-armv7l-cpython-314/src/libImaging/Mode.o
+      ar rcs build/temp.linux-armv7l-cpython-314/libpil_imaging_mode.a build/temp.linux-armv7l-cpython-314/src/libImaging/Mode.o
+      running build_ext
+      
+      
+      The headers or library files could not be found for zlib,
+      a required dependency when compiling Pillow from source.
+      
+      Please see the install instructions at:
+         https://pillow.readthedocs.io/en/latest/installation/basic-installation.html
+      
+      Traceback (most recent call last):
+        File "<string>", line 1105, in <module>
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/__init__.py", line 117, in setup
+          return distutils.core.setup(**attrs)  # type: ignore[return-value]
+                 ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 168, in setup
+          return run_commands(dist)
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 184, in run_commands
+          dist.run_commands()
+          ~~~~~~~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1028, in run_commands
+          self.run_command(cmd)
+          ~~~~~~~~~~~~~~~~^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/command/bdist_wheel.py", line 454, in run
+          self.run_command("build")
+          ~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/command/build.py", line 137, in run
+          self.run_command(cmd_name)
+          ~~~~~~~~~~~~~~~~^^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/command/build_ext.py", line 108, in run
+          _build_ext.run(self)
+          ~~~~~~~~~~~~~~^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/_distutils/command/build_ext.py", line 382, in run
+          self.build_extensions()
+          ~~~~~~~~~~~~~~~~~~~~~^^
+        File "<string>", line 902, in build_extensions
+      RequiredDependencyException: zlib
+      
+      During handling of the above exception, another exception occurred:
+      
+      Traceback (most recent call last):
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 406, in <module>
+          main()
+          ~~~~^^
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 381, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 286, in build_wheel
+          return _build_backend().build_wheel(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+              wheel_directory, config_settings, metadata_directory
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/pip-install-rfor046u/pillow_52f442f0843e4d6ea0c6bf4de531b8df/_custom_build/backend.py", line 26, in build_wheel
+          return super().build_wheel(wheel_directory, config_settings, metadata_directory)
+                 ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 441, in build_wheel
+          return _build(['bdist_wheel', '--dist-info-dir', str(metadata_directory)])
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 429, in _build
+          return self._build_with_temp_dir(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~^
+              cmd,
+              ^^^^
+          ...<3 lines>...
+              self._arbitrary_args(config_settings),
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 410, in _build_with_temp_dir
+          self.run_setup()
+          ~~~~~~~~~~~~~~^^
+        File "/tmp/pip-install-rfor046u/pillow_52f442f0843e4d6ea0c6bf4de531b8df/_custom_build/backend.py", line 20, in run_setup
+          return super().run_setup(setup_script)
+                 ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-h43un0nw/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ~~~~^^^^^^^^^^^^^^^^
+        File "<string>", line 1121, in <module>
+      RequiredDependencyException:
+      
+      The headers or library files could not be found for zlib,
+      a required dependency when compiling Pillow from source.
+      
+      Please see the install instructions at:
+         https://pillow.readthedocs.io/en/latest/installation/basic-installation.html
+      
+      
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  ERROR: Failed building wheel for Pillow
+  Building wheel for PyYAML (pyproject.toml): started
+  Building wheel for PyYAML (pyproject.toml): finished with status 'done'
+  Created wheel for PyYAML: filename=pyyaml-6.0.3-cp314-cp314-linux_armv7l.whl size=45464 sha256=d492c84ad4610d829d3b072386de50c104e97eab738524c05c889979fb7d93eb
+  Stored in directory: /root/.cache/pip/wheels/5c/15/7e/fe0ae6dcc91614d09e03950315089c18fc7cb20913d1334f2b
+  Building wheel for pycares (pyproject.toml): started
+  Building wheel for pycares (pyproject.toml): finished with status 'error'
+  error: subprocess-exited-with-error
+  
+  × Building wheel for pycares (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [118 lines of output]
+      running bdist_wheel
+      running build
+      running build_py
+      creating build/lib.linux-armv7l-cpython-314/pycares
+      copying src/pycares/utils.py -> build/lib.linux-armv7l-cpython-314/pycares
+      copying src/pycares/__main__.py -> build/lib.linux-armv7l-cpython-314/pycares
+      copying src/pycares/errno.py -> build/lib.linux-armv7l-cpython-314/pycares
+      copying src/pycares/_version.py -> build/lib.linux-armv7l-cpython-314/pycares
+      copying src/pycares/__init__.py -> build/lib.linux-armv7l-cpython-314/pycares
+      running egg_info
+      writing src/pycares.egg-info/PKG-INFO
+      writing dependency_links to src/pycares.egg-info/dependency_links.txt
+      writing requirements to src/pycares.egg-info/requires.txt
+      writing top-level names to src/pycares.egg-info/top_level.txt
+      reading manifest file 'src/pycares.egg-info/SOURCES.txt'
+      reading manifest template 'MANIFEST.in'
+      warning: no previously-included files matching '__pycache__' found under directory '*'
+      warning: no previously-included files matching '*.py[co]' found under directory '*'
+      warning: no previously-included files matching '*.[ao]' found under directory '*'
+      warning: no previously-included files matching '*.so' found under directory '*'
+      no previously-included directories found matching 'docs/_build'
+      adding license file 'LICENSE'
+      writing manifest file 'src/pycares.egg-info/SOURCES.txt'
+      copying src/pycares/py.typed -> build/lib.linux-armv7l-cpython-314/pycares
+      running build_ext
+      generating cffi module 'build/temp.linux-armv7l-cpython-314/_cares.c'
+      creating build/temp.linux-armv7l-cpython-314
+      Traceback (most recent call last):
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 406, in <module>
+          main()
+          ~~~~^^
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 381, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/opt/ha/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 286, in build_wheel
+          return _build_backend().build_wheel(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+              wheel_directory, config_settings, metadata_directory
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 441, in build_wheel
+          return _build(['bdist_wheel', '--dist-info-dir', str(metadata_directory)])
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 429, in _build
+          return self._build_with_temp_dir(
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~^
+              cmd,
+              ^^^^
+          ...<3 lines>...
+              self._arbitrary_args(config_settings),
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          )
+          ^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 410, in _build_with_temp_dir
+          self.run_setup()
+          ~~~~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ~~~~^^^^^^^^^^^^^^^^
+        File "<string>", line 173, in <module>
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/__init__.py", line 117, in setup
+          return distutils.core.setup(**attrs)  # type: ignore[return-value]
+                 ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 168, in setup
+          return run_commands(dist)
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/core.py", line 184, in run_commands
+          dist.run_commands()
+          ~~~~~~~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1028, in run_commands
+          self.run_command(cmd)
+          ~~~~~~~~~~~~~~~~^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/command/bdist_wheel.py", line 454, in run
+          self.run_command("build")
+          ~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/command/build.py", line 137, in run
+          self.run_command(cmd_name)
+          ~~~~~~~~~~~~~~~~^^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+          ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+          ~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/cffi/setuptools_ext.py", line 157, in run
+          base_class.run(self)
+          ~~~~~~~~~~~~~~^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/command/build_ext.py", line 108, in run
+          _build_ext.run(self)
+          ~~~~~~~~~~~~~~^^^^^^
+        File "/tmp/pip-build-env-1ekxfg30/overlay/lib/python3.14/site-packages/setuptools/_distutils/command/build_ext.py", line 382, in run
+          self.build_extensions()
+          ~~~~~~~~~~~~~~~~~~~~~^^
+        File "<string>", line 34, in build_extensions
+      RuntimeError: CMake >= 3.5 is required to build pycares.
+      Please install CMake from https://cmake.org/ or through your system package manager:
+        Ubuntu/Debian: apt-get install cmake
+        RHEL/CentOS/Fedora: dnf install cmake
+        macOS: brew install cmake
+        Windows: Download from https://cmake.org/download/
+        FreeBSD: pkg install cmake
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  ERROR: Failed building wheel for pycares
+  Building wheel for dbus-fast (pyproject.toml): started
+  Building wheel for dbus-fast (pyproject.toml): still running...
+  Building wheel for dbus-fast (pyproject.toml): still running...
+  Building wheel for dbus-fast (pyproject.toml): finished with status 'done'
+  Created wheel for dbus-fast: filename=dbus_fast-5.2.0-cp314-cp314-linux_armv7l.whl size=835553 sha256=64747e26c1accc9bf25a8d258f5bc0f69315c32aaeb520fb693b5262444a7def
+  Stored in directory: /root/.cache/pip/wheels/fa/d7/77/b438a69bb85062373cd8b46c151298d99653d3f0e145b14ae7
+  Building wheel for PyRIC (pyproject.toml): started
+  Building wheel for PyRIC (pyproject.toml): finished with status 'done'
+  Created wheel for PyRIC: filename=pyric-0.1.6.3-py2.py3-none-any.whl size=407977 sha256=f4910ab4dabfae919345ef8e315bb6c8886c2f7afe0767fe38b328e0576f8e5a
+  Stored in directory: /root/.cache/pip/wheels/2c/cf/02/36fd497a2f3c8c6d98b3b75cc8523b8bc38d611dde1a319a9a
+  Building wheel for regex (pyproject.toml): started
+  Building wheel for regex (pyproject.toml): still running...
+  Building wheel for regex (pyproject.toml): finished with status 'done'
+  Created wheel for regex: filename=regex-2026.12.2-cp314-cp314-linux_armv7l.whl size=798109 sha256=ed11f98d2871f94667ffa4ecc53be2cba821a77ce1a28676aea6b36914d1edd9
+  Stored in directory: /root/.cache/pip/wheels/e4/a7/28/b15aad5e458a66ff1fe24b8fa98d6298d5f1797cc1028b9826
+  Building wheel for psutil (pyproject.toml): started
+  Building wheel for psutil (pyproject.toml): finished with status 'done'
+  Created wheel for psutil: filename=psutil-7.2.2-cp36-abi3-linux_armv7l.whl size=150268 sha256=ae91bef83433900830b0b108ed73fba172f504bc0b6a14dce626f50a0e6d87e6
+  Stored in directory: /root/.cache/pip/wheels/58/62/53/a03f566a81cad0bae24c62f1049184cd7e00904b1ee1793e94
+  Building wheel for PyNaCl (pyproject.toml): started
+  Building wheel for PyNaCl (pyproject.toml): still running...
+  Building wheel for PyNaCl (pyproject.toml): still running...
+  Building wheel for PyNaCl (pyproject.toml): still running...
+  Building wheel for PyNaCl (pyproject.toml): still running...
+  Building wheel for PyNaCl (pyproject.toml): finished with status 'done'
+  Created wheel for PyNaCl: filename=pynacl-1.6.2-cp314-cp314-linux_armv7l.whl size=929108 sha256=7881678028282d23e80c9430685e1b8605ec120b5b5c197ea04f480371ccd414
+  Stored in directory: /root/.cache/pip/wheels/80/52/1b/3452b75b7ac49687f8e8142fa55efa5ac7ac733c6625cd3b9e
+Successfully built audioop-lts bcrypt ciso8601 cryptography fnv-hash-fast lru-dict orjson PyYAML dbus-fast PyRIC regex psutil PyNaCl
+Failed to build Pillow pycares
+error: failed-wheel-build-for-install
+
+× Failed to build installable wheels for some pyproject.toml based projects
+╰─> Pillow, pycares
+FINISHED

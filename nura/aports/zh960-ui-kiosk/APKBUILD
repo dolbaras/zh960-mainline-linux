@@ -1,0 +1,34 @@
+# Серверный режим ZH960 («сборка S»): киоск с панелью Home Assistant вместо Phosh, переключение zh960-mode
+maintainer="zh960 <zh960@example.com>"
+pkgname=zh960-ui-kiosk
+pkgver=1
+pkgrel=2
+pkgdesc="ZH960 kiosk session: phoc + Home Assistant panel, screen blanking, zh960-mode switch"
+url="https://nura.eco"
+license="MIT"
+arch="noarch"
+options="!check"
+depends="phoc tinydm dbus zh960-ha-panel stevia python3 openrc"
+source="
+	zh960-kiosk.desktop
+	zh960-kiosk-session
+	zh960-kiosk-apps
+	kiosk-phoc.ini
+	zh960-mode
+	zh960-screen
+	zh960-screen.initd
+	zh960-screen.confd
+"
+
+package() {
+	install -Dm644 "$srcdir"/zh960-kiosk.desktop "$pkgdir"/usr/share/wayland-sessions/zh960-kiosk.desktop
+	install -Dm755 "$srcdir"/zh960-kiosk-session "$pkgdir"/usr/bin/zh960-kiosk-session
+	install -Dm755 "$srcdir"/zh960-kiosk-apps "$pkgdir"/usr/libexec/zh960-kiosk-apps
+	install -Dm644 "$srcdir"/kiosk-phoc.ini "$pkgdir"/etc/zh960/kiosk-phoc.ini
+	install -Dm755 "$srcdir"/zh960-mode "$pkgdir"/usr/bin/zh960-mode
+	install -Dm755 "$srcdir"/zh960-screen "$pkgdir"/usr/bin/zh960-screen
+	install -Dm755 "$srcdir"/zh960-screen.initd "$pkgdir"/etc/init.d/zh960-screen
+	install -Dm644 "$srcdir"/zh960-screen.confd "$pkgdir"/etc/conf.d/zh960-screen
+}
+
+sha512sums="SKIP"

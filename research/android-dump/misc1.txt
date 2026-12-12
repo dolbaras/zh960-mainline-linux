@@ -1,0 +1,12 @@
+event0
+event1
+event2
+event3
+event4
+input0
+input1
+input2
+input3
+input4
+mice
+mouse0

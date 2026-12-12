@@ -1,0 +1,15 @@
+# Автозапуск, отключённый на ZH960: для каждого имени пакет ставит заглушку с Hidden=true в
+# /usr/share/gnome/autostart/ — gnome-session читает этот каталог раньше /etc/xdg/autostart, и первый
+# найденный файл с тем же именем побеждает (gsm-manager.c: append_app). Пакетные файлы не трогаются.
+org.gnome.SettingsDaemon.Color		нет ICC/гаммы в DRM-драйвере, ночная подсветка не работает
+org.gnome.SettingsDaemon.PrintNotifications	нет CUPS (+ gsd-printer)
+org.gnome.SettingsDaemon.Sharing	нет общего доступа к экрану/файлам
+org.gnome.SettingsDaemon.Smartcard	нет считывателя смарт-карт
+org.gnome.SettingsDaemon.UsbProtection	нет usbguard
+org.gnome.SettingsDaemon.Wwan		нет модема
+localsearch-3		индексатор файлов: фоновые записи на eMMC, ~12 МБ ОЗУ
+udiskie			автомонтирование (Python, ~34 МБ ОЗУ); внешних носителей нет
+geoclue-demo-agent	демо-агент геолокации
+org.gnome.Evolution-alarm-notify	напоминания календаря Evolution
+gnome-keyring-pkcs11	PKCS#11 для смарт-карт
+gcr-ssh-agent		ssh-агент сессии не нужен

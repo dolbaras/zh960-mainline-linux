@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Проверка тача (35 точек)
+Comment=35 крестов, включая самые края: данные для уточнения калибровки
+Exec=zh960-touch-calib --fine
+Icon=input-touchpad
+Categories=Settings;HardwareSettings;
+X-Purism-FormFactor=Workstation;Mobile;

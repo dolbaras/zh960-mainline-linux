@@ -1,0 +1,24 @@
+# Ядро mainline 7.4 + патчи ZH960. Пакет собирается из уже собранных артефактов (scripts/nura_pack_kernel.sh),
+# исходники и патчи — kernel/ в проекте (кросс-сборка на ПК, чтобы не жечь qemu-user).
+maintainer="zh960 <zh960@example.com>"
+_flavor="nura-mediatek-mt6582"
+pkgname=linux-$_flavor
+pkgver=7.4_rc5
+pkgrel=8
+pkgdesc="Linux kernel for the MediaTek MT6582 (ZH960 tablet)"
+arch="armv7"
+url="https://kernel.org"
+license="GPL-2.0-only"
+options="!check !strip !tracedeps !archcheck"
+depends="kmod"
+source=""
+builddir="$srcdir"
+
+build() { :; }
+
+package() {
+	mkdir -p "$pkgdir"
+	cp -a "$startdir"/stage/. "$pkgdir"/
+}
+
+sha512sums="SKIP"

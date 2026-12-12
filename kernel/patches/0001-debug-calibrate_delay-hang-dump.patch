@@ -1,0 +1,39 @@
+--- a/init/calibrate.c	2026-12-05 05:06:53.254703719 +0200
++++ b/init/calibrate.c	2026-12-05 05:09:53.160091334 +0200
+@@ -186,6 +186,25 @@
+  */
+ #define LPS_PREC 8
+ 
++#include <linux/io.h>
++/* ZH960 bring-up: при зависании в ожидании тика снять состояние GIC/GPT/CPSR и зависнуть с ними в r11 и sp (читается из AEE reboot-reason) */
++static void __init zh960_debug_hang(void)
++{
++	void __iomem *g = ioremap(0x10211000, 0x1000), *c = ioremap(0x10212000, 0x100);
++	void __iomem *t = ioremap(0x10008000, 0x100), *s = ioremap(0x10200100, 0x20);
++	u32 cpsr, w1, w2;
++	asm volatile("mrs %0, cpsr" : "=r"(cpsr));
++	{ int id, ne = 0, np = 0; w1 = w2 = 0;
++	  for (id = 32; id < 256; id++) {		/* первые 4 включённых и первые 4 ожидающих ID (≥32), по 8 бит */
++		if ((readl(g + 0x100 + 4 * (id / 32)) >> (id % 32)) & 1 && ne < 4) w1 |= (u32)id << (8 * ne++);
++		if ((readl(g + 0x200 + 4 * (id / 32)) >> (id % 32)) & 1 && np < 4) w2 |= (u32)id << (8 * np++);
++	  }
++	  (void)c; (void)t; (void)s; (void)cpsr; }
++	local_irq_disable();
++	asm volatile("mov r11, %0\n mov sp, %1\n 1: b 1b" :: "r"(w1), "r"(w2));
++}
++
++
+ static unsigned long calibrate_delay_converge(void)
+ {
+ 	/* First stage - slowly accelerate to find initial bounds */
+@@ -196,8 +215,9 @@
+ 
+ 	/* wait for "start of" clock tick */
+ 	ticks = jiffies;
++	{ unsigned long zh_spin = 0;
+ 	while (ticks == jiffies)
+-		; /* nothing */
++		if (++zh_spin == 100000000UL) zh960_debug_hang(); }
+ 	/* Go .. */
+ 	ticks = jiffies;
+ 	do {

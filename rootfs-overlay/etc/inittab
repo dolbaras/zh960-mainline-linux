@@ -1,0 +1,11 @@
+::sysinit:/etc/zh960-sysinit.sh
+::respawn:/usr/sbin/sshd -D -e
+::once:/etc/zh960-radio.sh
+::respawn:/bin/busybox-extras telnetd -F -l /bin/sh
+::respawn:/bin/busybox-extras udhcpd -f /etc/udhcpd.conf
+::respawn:/usr/sbin/mosquitto -c /etc/mosquitto/mosquitto.conf
+::respawn:/usr/sbin/chronyd -d -f /etc/chrony/chrony.conf
+::respawn:/usr/local/bin/zh960-kiosk-loop.sh
+::respawn:/etc/zh960-ha.sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/sync

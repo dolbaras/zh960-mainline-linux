@@ -1,0 +1,56 @@
+cooling_device0
+cooling_device1
+cooling_device10
+cooling_device11
+cooling_device12
+cooling_device13
+cooling_device14
+cooling_device15
+cooling_device16
+cooling_device17
+cooling_device18
+cooling_device19
+cooling_device2
+cooling_device20
+cooling_device21
+cooling_device22
+cooling_device23
+cooling_device24
+cooling_device25
+cooling_device26
+cooling_device27
+cooling_device28
+cooling_device29
+cooling_device3
+cooling_device30
+cooling_device31
+cooling_device32
+cooling_device33
+cooling_device34
+cooling_device35
+cooling_device36
+cooling_device37
+cooling_device38
+cooling_device4
+cooling_device5
+cooling_device6
+cooling_device7
+cooling_device8
+cooling_device9
+thermal_zone0
+thermal_zone1
+thermal_zone2
+thermal_zone3
+thermal_zone4
+thermal_zone5
+CPU architecture: 7
+CPU variant	: 0x0
+CPU part	: 0xc07
+CPU revision	: 3
+
+Hardware	: MT6582
+Revision	: 0000
+Serial		: 0000000000000000
+MemTotal:        6214015 kB
+MemFree:          161585 kB
+Buffers:           24637 kB

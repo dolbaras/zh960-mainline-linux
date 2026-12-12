@@ -1,0 +1,30 @@
+#!/bin/sh
+dconf update 2>/dev/null || true
+
+# Службы, ненужные или вредные на ZH960 (идемпотентно, и при установке, и при обновлении):
+#  polkit         — запускается D-Bus по требованию; служба OpenRC стартует вторым экземпляром,
+#                   проигрывает имя на шине и висит в состоянии «failed»
+#  haveged        — ядро 7.x само наполняет CRNG (jitter entropy), демон лишний
+#  usb-signaller  — USB-гаджет (RNDIS) поднимает initramfs; usb-signaller не находит свободный UDC
+#  zh960-time     — заменён исправленным RTC-драйвером (год от 1968, как у прошивок MTK)
+#  zh960-blackbox — отладочная запись kmsg с sync на каждую строку (износ eMMC); убрана из пакета
+#  apk-polkit-server — бэкенд GNOME Software (GTK4, ярлык скрыт; пакеты ставим через apk)
+#  sleep-inhibitor — запрет сна по требованию программ; сон и так выключен (elogind). Вернуть, когда заработает сон
+for s in polkit haveged usb-signaller zh960-time zh960-blackbox apk-polkit-server sleep-inhibitor; do
+	for l in /etc/runlevels/*/"$s"; do
+		[ -L "$l" ] && rm -f "$l"
+	done
+done
+# остатки отладочного «чёрного ящика» и старого журнала HA (теперь /var/log/homeassistant/, с ротацией)
+rm -f /var/log/blackbox.kmsg /var/log/blackbox.kmsg.prev /var/log/blackbox.health /var/log/blackbox.health.prev \
+	/var/log/zh960-services.log /var/lib/zh960-lasttime
+[ -f /var/log/homeassistant.log ] && mv -f /var/log/homeassistant.log /var/log/homeassistant.log.old
+# Wi-Fi: драйвер wlan_gen2 берёт MAC и калибровку из /etc/firmware/nvram/WIFI (WIFI_NVRAM_FILE_NAME); без файла — случайный
+# MAC на каждой загрузке (и новый IP от роутера). Файл — заводской, свой у каждого планшета: копируем из NVRAM Android.
+if [ -f /data/nvram/APCFG/APRDEB/WIFI ] && [ ! -f /etc/firmware/nvram/WIFI ]; then
+	install -D -m 600 /data/nvram/APCFG/APRDEB/WIFI /etc/firmware/nvram/WIFI
+fi
+
+# предел заряда батареи для 24/7 (значение — /etc/conf.d/zh960-charge)
+rc-update add zh960-charge default >/dev/null 2>&1; rc-update -u >/dev/null 2>&1  # -u: пересчитать кэш зависимостей (иначе новая служба не стартует до следующего пересчёта)
+exit 0
