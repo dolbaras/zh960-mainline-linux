@@ -17,3 +17,7 @@ enable-adblock=false
 # против 2,8 с / 60 МБ у gnome-console), редактор mousepad, калькулятор galculator — замеры 2026-12-09.
 [mobi/phosh/shell]
 favorites=['eco.zh960.HomeAssistant.desktop', 'org.gnome.Epiphany.desktop', 'foot.desktop', 'org.xfce.mousepad.desktop', 'galculator.desktop', 'org.gnome.Settings.desktop']
+
+# Раскладки экранной клавиатуры (phosh-osk-stevia берёт их отсюда): английская и русская, переключение — кнопкой-глобусом
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'us'), ('xkb', 'ru')]

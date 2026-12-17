@@ -1,0 +1,24 @@
+# Минимальная конфигурация Home Assistant на ZH960 (без интернета на планшете — только офлайн-компоненты)
+homeassistant:
+  name: ZH960
+  unit_system: metric
+  time_zone: Europe/Kyiv
+  currency: EUR
+http:
+  server_port: 8123
+frontend:
+config:
+api:
+history:
+logbook:
+recorder:
+  db_url: "sqlite:////var/lib/homeassistant/home-assistant_v2.db"
+  commit_interval: 30
+sun:
+person:
+automation:
+script:
+scene:
+system_health:
+input_boolean:
+bluetooth:

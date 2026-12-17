@@ -6,6 +6,7 @@
 # Вход в HA сохраняется (cookies/localStorage в ~/.local/share/zh960-ha). Песочница WebKit (bubblewrap) включена.
 #   zh960-ha [URL]                      — обычный запуск (URL по умолчанию: $ZH960_HA_URL или http://localhost:8123)
 #   zh960-ha --kiosk [URL]              — на весь экран, без заголовка и кнопок (серверный режим, сессия zh960-kiosk)
+#   zh960-ha --kiosk --back [URL]      — то же + кнопка «← Панель» (выход обратно в нативную панель zh960-panel)
 #   zh960-ha --selftest PNG [URL]       — загрузить, снять снимок страницы в PNG, напечатать тайминги и выйти
 # Память (панель работает сутками на 1 ГБ ОЗУ): WebKit по умолчанию берёт за лимит всё ОЗУ и начинает чистить кэши
 # только с 33 % (~300 МБ), а раздувшийся процесс не убивает никогда. Здесь лимит $ZH960_HA_MEM_MB (по умолчанию
@@ -44,8 +45,39 @@ def ms():
     return int((time.monotonic() - T0) * 1000)
 
 
+LITE_JS = """
+(function () {
+  try {
+    var css = new CSSStyleSheet();
+    css.replaceSync('*,*::before,*::after{animation:none!important;transition:none!important;box-shadow:none!important;' +
+                    'text-shadow:none!important;backdrop-filter:none!important;filter:none!important;scroll-behavior:auto!important}');
+    var d = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets') ||
+            Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+    if (d && d.set) {
+      var patch = function (proto) {
+        var pd = Object.getOwnPropertyDescriptor(proto, 'adoptedStyleSheets');
+        if (!pd || !pd.set) return;
+        Object.defineProperty(proto, 'adoptedStyleSheets', {
+          configurable: true, get: pd.get,
+          set: function (v) { pd.set.call(this, Array.prototype.slice.call(v).concat([css])); }
+        });
+      };
+      patch(ShadowRoot.prototype); patch(Document.prototype);
+    }
+    var attach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      var r = attach.call(this, init);
+      try { r.adoptedStyleSheets = Array.prototype.slice.call(r.adoptedStyleSheets); } catch (e) {}
+      return r;
+    };
+    document.addEventListener('DOMContentLoaded', function () { document.adoptedStyleSheets = document.adoptedStyleSheets; });
+  } catch (e) {}
+})();
+"""
+
+
 class Panel(Gtk.ApplicationWindow):
-    def __init__(self, app, url, selftest=None, kiosk=False):
+    def __init__(self, app, url, selftest=None, kiosk=False, back=False):
         super().__init__(application=app, title="Home Assistant")
         self.url, self.selftest, self.marks = url, selftest, {}
         self.set_default_size(1280, 800)
@@ -61,7 +93,14 @@ class Panel(Gtk.ApplicationWindow):
         ctx.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER if MEM_MB > 0 else WebKit2.CacheModel.DOCUMENT_BROWSER)
         dm.get_cookie_manager().set_persistent_storage(
             os.path.join(DATA, "cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
-        self.view = WebKit2.WebView.new_with_context(ctx)
+        ucm = WebKit2.UserContentManager()
+        if kiosk and os.environ.get("ZH960_HA_LITE", "1") != "0":
+            # «облегчённый» режим: без анимаций, переходов, теней, размытия и сглаженной прокрутки (на Cortex-A7 ~1 ГГц отрисовка
+            # одним потоком — главное узкое место). Стиль внедряется и в shadow DOM компонентов HA (Lit перезаписывает
+            # adoptedStyleSheets — поэтому перехватывается сеттер).
+            ucm.add_script(WebKit2.UserScript.new(LITE_JS, WebKit2.UserContentInjectedFrames.ALL_FRAMES,
+                                                  WebKit2.UserScriptInjectionTime.START, None, None))
+        self.view = WebKit2.WebView(web_context=ctx, user_content_manager=ucm)
         s = self.view.get_settings()
         s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
         s.set_enable_developer_extras(False)
@@ -81,7 +120,15 @@ class Panel(Gtk.ApplicationWindow):
             b.set_tooltip_text(tip); b.connect("clicked", cb); hb.pack_start(b)
         if not kiosk:
             self.set_titlebar(hb)
-        self.add(self.view)
+        if back:
+            ov = Gtk.Overlay()
+            ov.add(self.view)
+            bb = Gtk.Button(label="← Панель", halign=Gtk.Align.END, valign=Gtk.Align.END, margin=10, opacity=0.8)
+            bb.connect("clicked", lambda *_: self.get_application().quit())
+            ov.add_overlay(bb)
+            self.add(ov)
+        else:
+            self.add(self.view)
         self.retry_id = 0
         self.view.load_uri(self.url)
         self.marks["init"] = ms()
@@ -133,28 +180,30 @@ class Panel(Gtk.ApplicationWindow):
 
 
 class App(Gtk.Application):
-    def __init__(self, url, selftest, kiosk=False):
+    def __init__(self, url, selftest, kiosk=False, back=False):
         super().__init__(application_id=None if selftest else APP_ID)
-        self.url, self.selftest, self.kiosk = url, selftest, kiosk
+        self.url, self.selftest, self.kiosk, self.back = url, selftest, kiosk, back
 
     def do_activate(self):
-        w = self.get_active_window() or Panel(self, self.url, self.selftest, self.kiosk)
+        w = self.get_active_window() or Panel(self, self.url, self.selftest, self.kiosk, self.back)
         w.show_all()
         w.present()
 
 
 def main(argv):
-    selftest, kiosk = None, False
+    selftest, kiosk, back = None, False, False
     args = argv[1:]
     if args[:1] == ["--selftest"]:
         selftest, args = args[1], args[2:]
     if args[:1] == ["--kiosk"]:
         kiosk, args = True, args[1:]
+    if args[:1] == ["--back"]:
+        back, args = True, args[1:]
     url = args[0] if args else os.environ.get("ZH960_HA_URL", "http://localhost:8123")
     os.makedirs(DATA, exist_ok=True)
     if selftest:
         GLib.timeout_add_seconds(90, lambda: (print("selftest: таймаут", flush=True), os._exit(2)))
-    return App(url, selftest, kiosk).run([argv[0]])
+    return App(url, selftest, kiosk, back).run([argv[0]])
 
 
 if __name__ == "__main__":

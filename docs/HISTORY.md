@@ -301,4 +301,6 @@ Lineage `bootimg.img`, ramdisk — тот же, но без zygote: вместо
 - Грабли: ssh на планшет — только `scripts/sh6.sh`; новая служба OpenRC не стартовала из-за устаревшего кэша (`rc-update -u`);
   PIL на ПК нет — `shot.py` (чистый Python) переводит дамп `scanout` в PNG.
 - BLE-сканирование через connsys BT работает (`bluetoothctl scan on` видит LE-устройства); интеграция HA Bluetooth не проверялась.
-
+- **Тач/панель (2026-12-17):** калибровка v2 по сырым отсчётам (83 точки), растяжка края в драйвере silead (патч 0009, ядро #90), русская раскладка ОСК, ondemand up_threshold 40, лёгкая панель S (lite-JS, D-Bus-заглушки, пакеты ui-kiosk r5 и ha-panel r3), сторож `zh960-lowbatt`. Пакет ядра r9.
+- Zigbee: на планшете нет радио 802.15.4 (MT6627 = Wi-Fi/BT/FM/GPS); путь — USB-стик через USB-host/OTG (PLAN C.6) + zigbee2mqtt/ZHA.
+- **Нативная панель и BLE (2026-12-17):** `zh960-panel` (GTK3 без WebKit, вход через OAuth HA, WebSocket) заменила WebKit-панель в режиме S по умолчанию (RAM used 448 → 317 МБ); `zh960-ha --back`; Bluetooth в HA (`bluetooth:`, aiousbwatcher/serialx/xiaomi-ble/bthome-ble, shim Cryptodome), HA видит LYWSD03MMC.

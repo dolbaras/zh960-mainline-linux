@@ -4,6 +4,10 @@
 # (~250 МБ ОЗУ и фоновая нагрузка CPU).
 [ -n "$WLR_BACKENDS" ] || WLR_BACKENDS=drm,libinput
 export WLR_BACKENDS
+# меньше фоновых служб в сессии: без моста спец. возможностей (at-spi: 2 процесса), без порталов (xdg-desktop-portal, -gtk, document, permission-store)
+export NO_AT_BRIDGE=1 GTK_A11Y=none GTK_USE_PORTAL=0
+# D-Bus-активацию at-spi, порталов и feedbackd глушим: каталог со службами-заглушками (Exec=/bin/false) ищется раньше системных
+export XDG_DATA_DIRS="/usr/share/zh960/kiosk-dbus:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && DBUS_RUN_SESSION="dbus-run-session --"
 # phoc без -S: оболочки (layer-shell shell) нет, окна растягиваются на выход
 exec $DBUS_RUN_SESSION /usr/bin/phoc -v -C /etc/zh960/kiosk-phoc.ini -E /usr/libexec/zh960-kiosk-apps

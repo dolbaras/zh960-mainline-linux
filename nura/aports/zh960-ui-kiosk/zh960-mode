@@ -2,6 +2,7 @@
 # Переключение режима планшета ZH960 без перепрошивки и без перезагрузки:
 #   zh960-mode server   — киоск: phoc + панель Home Assistant (минимум ОЗУ/CPU, основной режим «хаба»)
 #   zh960-mode tablet   — полноценный планшет: Phosh
+#   zh960-mode calibrate [опции] — киоск-сессия с калибровкой тача на весь экран (без панелей); после неё — панель HA
 #   zh960-mode status   — показать текущий режим
 # Режим хранится в /var/lib/tinydm/default-session.desktop (переживает перезагрузку).
 LINK=/var/lib/tinydm/default-session.desktop
@@ -24,6 +25,8 @@ case "$1" in
 		ln -sf /usr/share/wayland-sessions/zh960-kiosk.desktop "$LINK"
 		rc-update add zh960-screen default >/dev/null 2>&1
 		rc-update del iio-sensor-proxy default >/dev/null 2>&1; rc-service iio-sensor-proxy stop >/dev/null 2>&1
+		# модема нет — ModemManager (7 МБ) в серверном режиме не нужен
+		rc-service modemmanager stop >/dev/null 2>&1; rc-update del modemmanager default >/dev/null 2>&1
 		restart_session
 		rc-service zh960-screen restart >/dev/null 2>&1
 		;;
@@ -32,9 +35,23 @@ case "$1" in
 		ln -sf /usr/share/wayland-sessions/phosh.desktop "$LINK"
 		rc-service zh960-screen stop >/dev/null 2>&1; rc-update del zh960-screen default >/dev/null 2>&1
 		rc-update add iio-sensor-proxy default >/dev/null 2>&1; rc-service iio-sensor-proxy start >/dev/null 2>&1
+		rc-update add modemmanager default >/dev/null 2>&1; rc-service modemmanager start >/dev/null 2>&1
 		restart_session
 		;;
+	calibrate)
+		[ "$(id -u)" = 0 ] || { echo "нужен root" >&2; exit 1; }
+		shift
+		mkdir -p /home/user/.cache && echo "zh960-touch-calib $*" > /home/user/.cache/zh960-kiosk-once && chown -R user:user /home/user/.cache/zh960-kiosk-once
+		[ "$(cur)" = server ] || {
+			# сессию киоска нужно включить (режим останется «сервер»; вернуть Phosh — zh960-mode tablet)
+			ln -sf /usr/share/wayland-sessions/zh960-kiosk.desktop "$LINK"
+			rc-update add zh960-screen default >/dev/null 2>&1
+			rc-update del iio-sensor-proxy default >/dev/null 2>&1; rc-service iio-sensor-proxy stop >/dev/null 2>&1
+		}
+		restart_session
+		rc-service zh960-screen restart >/dev/null 2>&1
+		;;
 	status|"") cur; exit 0 ;;
-	*) echo "usage: zh960-mode server|tablet|status" >&2; exit 2 ;;
+	*) echo "usage: zh960-mode server|tablet|calibrate|status" >&2; exit 2 ;;
 esac
 echo "режим: $(cur)"

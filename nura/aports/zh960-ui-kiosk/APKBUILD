@@ -2,7 +2,7 @@
 maintainer="zh960 <zh960@example.com>"
 pkgname=zh960-ui-kiosk
 pkgver=1
-pkgrel=2
+pkgrel=6
 pkgdesc="ZH960 kiosk session: phoc + Home Assistant panel, screen blanking, zh960-mode switch"
 url="https://nura.eco"
 license="MIT"
@@ -25,6 +25,7 @@ package() {
 	install -Dm755 "$srcdir"/zh960-kiosk-session "$pkgdir"/usr/bin/zh960-kiosk-session
 	install -Dm755 "$srcdir"/zh960-kiosk-apps "$pkgdir"/usr/libexec/zh960-kiosk-apps
 	install -Dm644 "$srcdir"/kiosk-phoc.ini "$pkgdir"/etc/zh960/kiosk-phoc.ini
+	for f in "$startdir"/dbus-off/*.service; do install -Dm644 "$f" "$pkgdir"/usr/share/zh960/kiosk-dbus/dbus-1/services/"${f##*/}"; done
 	install -Dm755 "$srcdir"/zh960-mode "$pkgdir"/usr/bin/zh960-mode
 	install -Dm755 "$srcdir"/zh960-screen "$pkgdir"/usr/bin/zh960-screen
 	install -Dm755 "$srcdir"/zh960-screen.initd "$pkgdir"/etc/init.d/zh960-screen

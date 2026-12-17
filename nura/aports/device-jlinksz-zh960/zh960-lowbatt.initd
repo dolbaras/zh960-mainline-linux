@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+description="ZH960 low battery shutdown watchdog"
+command="/usr/libexec/zh960-lowbatt"
+command_background=true
+pidfile="/run/zh960-lowbatt.pid"
+supervisor=""
+
+depend() {
+	after udev
+}
+
+start_pre() {
+	[ -f /etc/conf.d/zh960-lowbatt ] && . /etc/conf.d/zh960-lowbatt
+	export LOWBATT_PERCENT LOWBATT_MV
+}

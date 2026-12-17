@@ -1,0 +1,612 @@
+#!/usr/bin/python3
+# Нативная панель Home Assistant для ZH960: GTK3 без WebKit (замена zh960-ha --kiosk в серверном режиме).
+# Зачем: страница HA в WebKit — это ~300 МБ ОЗУ (WebProcess + NetworkProcess) и целое ядро Cortex-A7 на отрисовку.
+# Здесь только плитки сущностей: ~40 МБ и почти нулевая нагрузка в покое. Данные — по WebSocket API HA (stdlib, без зависимостей).
+#
+# Вход: как у мобильного приложения HA — логин/пароль вводятся один раз на экране планшета (OAuth-поток HA), хранится только
+# refresh-токен в ~/.config/zh960-panel/auth.json (0600); пароль не сохраняется. Выход — кнопка «Выйти».
+# Кнопка «Веб HA» открывает полный веб-интерфейс (настройка интеграций, дашборды) с кнопкой возврата.
+#   zh960-panel            — на весь экран
+#   ZH960_HA_URL=http://localhost:8123 (по умолчанию)
+import base64, json, os, socket, struct, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango
+
+URL = os.environ.get("ZH960_HA_URL", "http://localhost:8123").rstrip("/")
+CID = "http://localhost:8123/"          # client_id OAuth (HA допускает http только для localhost)
+CONF = os.path.join(GLib.get_user_config_dir(), "zh960-panel")
+AUTH = os.path.join(CONF, "auth.json")
+WEBFLAG = os.path.join(GLib.get_user_cache_dir(), "zh960-kiosk-web")
+
+RU = {"on": "Вкл", "off": "Выкл", "unavailable": "Нет связи", "unknown": "—", "open": "Открыто", "closed": "Закрыто",
+      "opening": "Открывается", "closing": "Закрывается", "locked": "Закрыт", "unlocked": "Открыт", "home": "Дома",
+      "not_home": "Не дома", "playing": "Играет", "paused": "Пауза", "idle": "Ожидание", "heat": "Нагрев",
+      "cool": "Охлаждение", "heat_cool": "Авто", "auto": "Авто", "armed_away": "Охрана", "disarmed": "Снято"}
+BIN = {"door": ("Открыто", "Закрыто"), "window": ("Открыто", "Закрыто"), "garage_door": ("Открыто", "Закрыто"),
+       "opening": ("Открыто", "Закрыто"), "motion": ("Движение", "Нет"), "occupancy": ("Занято", "Свободно"),
+       "presence": ("Дома", "Нет"), "moisture": ("Протечка", "Сухо"), "smoke": ("Дым", "Нет"), "gas": ("Газ", "Нет"),
+       "connectivity": ("Есть", "Нет"), "battery": ("Разряд", "Норма"), "problem": ("Проблема", "Норма"),
+       "plug": ("Подключено", "Нет"), "power": ("Есть", "Нет"), "lock": ("Открыт", "Закрыт"), "vibration": ("Есть", "Нет")}
+TOGGLE = {"light", "switch", "input_boolean", "fan", "cover", "humidifier", "automation"}
+PRESS = {"scene": "turn_on", "script": "turn_on", "button": "press", "input_button": "press"}
+DOMAINS = ["light", "switch", "input_boolean", "fan", "cover", "humidifier", "climate", "scene", "script", "button",
+           "input_button", "automation", "lock", "sensor", "binary_sensor", "weather", "alarm_control_panel"]
+ON_STATES = {"on", "open", "unlocked", "playing", "heat", "cool", "heat_cool", "auto", "opening"}
+
+CSS = b"""
+window { background: #111827; color: #e5e7eb; }
+.side { background: #0b1220; }
+.side button { background: transparent; background-image: none; border: none; border-radius: 10px; box-shadow: none;
+  color: #cbd5e1; padding: 14px 12px; font-size: 17px; }
+.side button.sel { background: #1f2937; color: #ffffff; }
+.tile { background: #1f2937; background-image: none; border: none; border-radius: 14px; box-shadow: none; padding: 10px;
+  color: #e5e7eb; }
+.tile.on { background: #d97706; color: #111827; }
+.tile.press { background: #1e3a5f; }
+.tile.off2 { opacity: 0.45; }
+.name { font-size: 15px; }
+.val { font-size: 28px; font-weight: bold; }
+.title { font-size: 22px; font-weight: bold; }
+.dim { color: #94a3b8; font-size: 15px; }
+.err { color: #f87171; font-size: 16px; }
+entry { font-size: 22px; min-height: 48px; }
+.btn { background: #2563eb; background-image: none; color: white; border: none; border-radius: 10px; box-shadow: none;
+  font-size: 20px; padding: 12px 28px; }
+"""
+
+
+# ---------- HTTP / OAuth ----------
+def http(path, data=None, form=False, timeout=15):
+    h, body = {}, None
+    if form:
+        body = urllib.parse.urlencode(data).encode()
+        h["Content-Type"] = "application/x-www-form-urlencoded"
+    elif data is not None:
+        body = json.dumps(data).encode()
+        h["Content-Type"] = "application/json"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(URL + path, data=body, headers=h), timeout=timeout) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw) if raw else {})
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except Exception:  # noqa: BLE001
+            return e.code, {}
+
+
+def load_auth():
+    try:
+        return json.load(open(AUTH))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def save_auth(a):
+    os.makedirs(CONF, mode=0o700, exist_ok=True)
+    fd = os.open(AUTH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(a, f)
+
+
+def login(user, pw):
+    """-> (ok, сообщение). Один раз обменивает логин/пароль на refresh-токен."""
+    try:
+        st, r = http("/api/onboarding")
+        if st == 200 and any(not s.get("done") for s in r):
+            return False, "Home Assistant ещё не настроен: пройдите первичную настройку в «Веб HA»"
+        st, r = http("/auth/login_flow", {"client_id": CID, "handler": ["homeassistant", None],
+                                           "redirect_uri": CID + "?auth_callback=1"})
+        if st != 200 or "flow_id" not in r:
+            return False, f"Home Assistant не принял запрос ({st})"
+        st, r = http("/auth/login_flow/" + r["flow_id"], {"client_id": CID, "username": user, "password": pw})
+        if r.get("type") != "create_entry":
+            if r.get("type") == "form" and r.get("errors"):
+                return False, "Неверный логин или пароль"
+            return False, "Вход требует дополнительного шага (MFA) — используйте «Веб HA»"
+        st, r = http("/auth/token", {"grant_type": "authorization_code", "code": r["result"], "client_id": CID}, form=True)
+        if st != 200 or "refresh_token" not in r:
+            return False, "Не удалось получить токен"
+        save_auth({"refresh_token": r["refresh_token"]})
+        return True, ""
+    except Exception as e:  # noqa: BLE001
+        return False, f"Нет связи с Home Assistant ({e.__class__.__name__})"
+
+
+def access_token():
+    a = load_auth()
+    if not a:
+        return None
+    st, r = http("/auth/token", {"grant_type": "refresh_token", "refresh_token": a["refresh_token"], "client_id": CID}, form=True)
+    if st == 200 and "access_token" in r:
+        return r["access_token"]
+    if st in (400, 401):
+        try:
+            os.unlink(AUTH)
+        except OSError:
+            pass
+        return None
+    raise ConnectionError(f"token {st}")
+
+
+# ---------- WebSocket (RFC 6455, клиент, stdlib) ----------
+class WS:
+    def __init__(self):
+        p = urllib.parse.urlparse(URL)
+        self.host, self.port = p.hostname, p.port or 80
+        self.lock = threading.Lock()
+        self.buf = b""
+        self.sock = socket.create_connection((self.host, self.port), 10)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET /api/websocket HTTP/1.1\r\nHost: {self.host}:{self.port}\r\nUpgrade: websocket\r\n"
+                           f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        while b"\r\n\r\n" not in self.buf:
+            c = self.sock.recv(4096)
+            if not c:
+                raise ConnectionError("handshake")
+            self.buf += c
+        head, self.buf = self.buf.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            raise ConnectionError("handshake: " + head.split(b"\r\n")[0].decode(errors="replace"))
+        self.sock.settimeout(150)
+
+    def _frame(self, op, data):
+        n = len(data)
+        hdr = bytes([0x80 | op])
+        hdr += bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 \
+            else bytes([0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        with self.lock:
+            self.sock.sendall(hdr + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(data)))
+
+    def send(self, obj):
+        self._frame(1, json.dumps(obj).encode())
+
+    def _exact(self, n):
+        while len(self.buf) < n:
+            c = self.sock.recv(65536)
+            if not c:
+                raise ConnectionError("closed")
+            self.buf += c
+        d, self.buf = self.buf[:n], self.buf[n:]
+        return d
+
+    def recv(self):
+        msg = b""
+        while True:
+            b1, b2 = self._exact(2)
+            ln = b2 & 0x7F
+            if ln == 126:
+                ln = struct.unpack(">H", self._exact(2))[0]
+            elif ln == 127:
+                ln = struct.unpack(">Q", self._exact(8))[0]
+            mask = self._exact(4) if b2 & 0x80 else None
+            data = self._exact(ln)
+            if mask:
+                data = bytes(b ^ mask[i & 3] for i, b in enumerate(data))
+            op = b1 & 0x0F
+            if op == 8:
+                raise ConnectionError("close")
+            if op == 9:
+                self._frame(0xA, data)
+                continue
+            if op == 0xA:
+                continue
+            msg += data
+            if b1 & 0x80:
+                return json.loads(msg)
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+class Backend(threading.Thread):
+    def __init__(self, ui):
+        super().__init__(daemon=True)
+        self.ui, self.ws, self.nid, self.wake = ui, None, 0, threading.Event()
+
+    def call(self, **msg):
+        self.nid += 1
+        msg["id"] = self.nid
+        self.ws.send(msg)
+        return self.nid
+
+    def service(self, domain, service, entity_id):
+        try:
+            if self.ws:
+                self.call(type="call_service", domain=domain, service=service, target={"entity_id": entity_id})
+        except Exception:  # noqa: BLE001
+            pass
+
+    def run(self):
+        while True:
+            try:
+                tok = access_token()
+                if not tok:
+                    GLib.idle_add(self.ui.on_status, "login")
+                    self.wake.wait(3600)
+                    self.wake.clear()
+                    continue
+                self.session(tok)
+            except Exception as e:  # noqa: BLE001
+                GLib.idle_add(self.ui.on_status, "offline")
+                print("backend:", e.__class__.__name__, e, file=sys.stderr, flush=True)
+            if self.ws:
+                self.ws.close()
+                self.ws = None
+            self.wake.wait(5)
+            self.wake.clear()
+
+    def session(self, tok):
+        ws = self.ws = WS()
+        m = ws.recv()
+        if m.get("type") != "auth_required":
+            raise ConnectionError("auth_required?")
+        ws.send({"type": "auth", "access_token": tok})
+        m = ws.recv()
+        if m.get("type") != "auth_ok":
+            raise ConnectionError("auth: " + str(m.get("type")))
+        self.nid = 0
+        ids = {self.call(type="get_states"): "states", self.call(type="config/entity_registry/list"): "entities",
+               self.call(type="config/device_registry/list"): "devices", self.call(type="config/area_registry/list"): "areas"}
+        self.call(type="subscribe_events", event_type="state_changed")
+        got = {}
+        while True:
+            m = ws.recv()
+            t = m.get("type")
+            if t == "result" and m.get("id") in ids:
+                got[ids[m["id"]]] = m.get("result") or []
+                if len(got) == 4:
+                    GLib.idle_add(self.ui.on_snapshot, got)
+                    GLib.idle_add(self.ui.on_status, "online")
+            elif t == "event":
+                d = (m.get("event") or {}).get("data") or {}
+                if d.get("entity_id"):
+                    GLib.idle_add(self.ui.on_state, d["entity_id"], d.get("new_state"))
+
+
+# ---------- UI ----------
+def fmt_state(st):
+    s, a = st.get("state", ""), st.get("attributes", {}) or {}
+    dom = st.get("entity_id", "").split(".")[0]
+    if s in ("unavailable", "unknown"):
+        return RU[s]
+    if dom == "binary_sensor":
+        pair = BIN.get(a.get("device_class"))
+        return (pair[0] if s == "on" else pair[1]) if pair else RU.get(s, s)
+    if dom == "climate":
+        t = a.get("current_temperature")
+        return f"{t:g}°" if isinstance(t, (int, float)) else RU.get(s, s)
+    if dom == "weather":
+        t = a.get("temperature")
+        return f"{t:g}°" if isinstance(t, (int, float)) else s
+    if dom == "light" and s == "on" and isinstance(a.get("brightness"), (int, float)):
+        return f"{round(a['brightness'] * 100 / 255)} %"
+    if dom == "sensor":
+        try:
+            v = float(s)
+            txt = f"{v:.1f}".rstrip("0").rstrip(".") if abs(v) < 1000 else f"{v:.0f}"
+        except ValueError:
+            txt = (s[:19].replace("T", " ") if a.get("device_class") == "timestamp" else s)
+        u = a.get("unit_of_measurement")
+        return f"{txt} {u}" if u else txt
+    return RU.get(s, s)
+
+
+class Panel(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="ZH960", decorated=False)
+        self.set_default_size(1280, 800)
+        self.fullscreen()
+        self.states, self.meta, self.groups, self.tiles, self.cur = {}, {}, {}, {}, "Все"
+        self.dirty, self.status = False, "offline"
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.stack = Gtk.Stack()
+        self.add(self.stack)
+        self.stack.add_named(self.build_main(), "main")
+        self.stack.add_named(self.build_login(), "login")
+        self.stack.add_named(self.build_msg(), "msg")
+        self.stack.set_visible_child_name("msg")
+        self.backend = Backend(self)
+        self.backend.start()
+        GLib.timeout_add_seconds(1, self.tick)
+        GLib.timeout_add_seconds(30, self.tick_clock)
+        self.tick_clock()
+
+    # --- страницы ---
+    def build_msg(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.msg = Gtk.Label(label="Подключение к Home Assistant…")
+        self.msg.get_style_context().add_class("title")
+        b.pack_start(self.msg, False, False, 0)
+        w = Gtk.Button(label="Веб HA")
+        w.get_style_context().add_class("btn")
+        w.connect("clicked", self.open_web)
+        b.pack_start(w, False, False, 0)
+        return b
+
+    def build_login(self):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, halign=Gtk.Align.CENTER, valign=Gtk.Align.START,
+                    margin_top=60, width_request=520)
+        t = Gtk.Label(label="Вход в Home Assistant")
+        t.get_style_context().add_class("title")
+        d = Gtk.Label(label="Логин и пароль вводятся один раз; пароль не сохраняется")
+        d.get_style_context().add_class("dim")
+        self.user = Gtk.Entry(placeholder_text="Логин")
+        self.pw = Gtk.Entry(placeholder_text="Пароль", visibility=False, input_purpose=Gtk.InputPurpose.PASSWORD)
+        self.user.connect("activate", lambda *_: self.pw.grab_focus())
+        self.pw.connect("activate", self.do_login)
+        self.loginerr = Gtk.Label(label="", wrap=True)
+        self.loginerr.get_style_context().add_class("err")
+        go = Gtk.Button(label="Войти")
+        go.get_style_context().add_class("btn")
+        go.connect("clicked", self.do_login)
+        web = Gtk.Button(label="Веб HA")
+        web.get_style_context().add_class("btn")
+        web.connect("clicked", self.open_web)
+        row = Gtk.Box(spacing=14, homogeneous=True)
+        row.pack_start(go, True, True, 0)
+        row.pack_start(web, True, True, 0)
+        for w in (t, d, self.user, self.pw, self.loginerr, row):
+            b.pack_start(w, False, False, 0)
+        return b
+
+    def build_main(self):
+        root = Gtk.Box()
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=210)
+        side.get_style_context().add_class("side")
+        self.tabs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=8)
+        sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        sc.add(self.tabs)
+        side.pack_start(sc, True, True, 0)
+        bot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=8)
+        for label, cb in (("Веб HA", self.open_web), ("Выйти", self.do_logout)):
+            bt = Gtk.Button(label=label)
+            bt.connect("clicked", cb)
+            bot.pack_start(bt, False, False, 0)
+        side.pack_end(bot, False, False, 0)
+        root.pack_start(side, False, False, 0)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        head = Gtk.Box(margin=14, spacing=18)
+        self.htitle = Gtk.Label(label="Все", xalign=0)
+        self.htitle.get_style_context().add_class("title")
+        self.dot = Gtk.Label(label="")
+        self.dot.get_style_context().add_class("dim")
+        self.batt = Gtk.Label(label="")
+        self.batt.get_style_context().add_class("dim")
+        self.clock = Gtk.Label(label="")
+        self.clock.get_style_context().add_class("title")
+        head.pack_start(self.htitle, False, False, 0)
+        head.pack_start(self.dot, False, False, 0)
+        head.pack_end(self.clock, False, False, 0)
+        head.pack_end(self.batt, False, False, 0)
+        right.pack_start(head, False, False, 0)
+        self.flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=6,
+                                min_children_per_line=2, row_spacing=10, column_spacing=10, margin=10, valign=Gtk.Align.START)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.scroll.add(self.flow)
+        right.pack_start(self.scroll, True, True, 0)
+        root.pack_start(right, True, True, 0)
+        return root
+
+    # --- действия ---
+    def open_web(self, *_):
+        os.makedirs(os.path.dirname(WEBFLAG), exist_ok=True)
+        open(WEBFLAG, "w").close()
+        Gtk.main_quit()
+
+    def do_login(self, *_):
+        u, p = self.user.get_text().strip(), self.pw.get_text()
+        if not u or not p:
+            self.loginerr.set_text("Введите логин и пароль")
+            return
+        self.loginerr.set_text("Проверка…")
+
+        def work():
+            ok, err = login(u, p)
+            GLib.idle_add(self.login_done, ok, err)
+        threading.Thread(target=work, daemon=True).start()
+
+    def login_done(self, ok, err):
+        self.pw.set_text("")
+        if ok:
+            self.user.set_text("")
+            self.loginerr.set_text("")
+            self.stack.set_visible_child_name("msg")
+            self.msg.set_text("Загрузка…")
+            self.backend.wake.set()
+            if self.backend.ws:
+                self.backend.ws.close()
+        else:
+            self.loginerr.set_text(err)
+
+    def do_logout(self, *_):
+        a = load_auth()
+        if a:
+            threading.Thread(target=lambda: http("/auth/revoke", {"token": a["refresh_token"], "action": "revoke"}, form=True),
+                             daemon=True).start()
+        try:
+            os.unlink(AUTH)
+        except OSError:
+            pass
+        self.states.clear()
+        self.rebuild()
+        if self.backend.ws:
+            self.backend.ws.close()
+        self.backend.wake.set()
+        self.stack.set_visible_child_name("login")
+
+    # --- события от backend ---
+    def on_status(self, st):
+        self.status = st
+        if st == "login":
+            self.stack.set_visible_child_name("login")
+            self.user.grab_focus()
+        elif st == "offline":
+            self.dot.set_text("○ нет связи")
+            if not self.states:
+                self.stack.set_visible_child_name("msg")
+                self.msg.set_text("Home Assistant не отвечает…")
+        else:
+            self.dot.set_text("")
+            self.stack.set_visible_child_name("main")
+
+    def on_snapshot(self, g):
+        areas = {a["area_id"]: a.get("name", "") for a in g["areas"]}
+        devs = {d["id"]: d for d in g["devices"]}
+        self.states = {s["entity_id"]: s for s in g["states"]}
+        self.meta = {}
+        for e in g["entities"]:
+            dev = devs.get(e.get("device_id")) or {}
+            hidden = bool(e.get("hidden_by") or e.get("disabled_by") or e.get("entity_category"))
+            aid = e.get("area_id") or dev.get("area_id")
+            grp = "Планшет" if dev.get("manufacturer") == "Jlinksz" else areas.get(aid) or "Прочее"
+            self.meta[e["entity_id"]] = (grp, hidden)
+        self.rebuild()
+
+    def on_state(self, eid, new):
+        if new is None:
+            self.states.pop(eid, None)
+        else:
+            old = self.states.get(eid)
+            self.states[eid] = new
+            if eid not in self.meta and not old:
+                self.dirty = True       # новая сущность — пересобрать вкладки
+            t = self.tiles.get(eid)
+            if t:
+                self.paint(t, new)
+        return False
+
+    def tick(self):
+        if self.dirty:
+            self.dirty = False
+            self.rebuild()
+        return True
+
+    def tick_clock(self):
+        self.clock.set_text(time.strftime("%H:%M"))
+        try:
+            c = open("/sys/class/power_supply/battery/capacity").read().strip()
+            s = open("/sys/class/power_supply/battery/status").read().strip()
+            self.batt.set_text(f"{'⚡' if s == 'Charging' else ''}{c} %")
+        except OSError:
+            pass
+        return True
+
+    # --- плитки ---
+    def visible(self):
+        out = {}
+        for eid, st in self.states.items():
+            dom = eid.split(".")[0]
+            grp, hidden = self.meta.get(eid, ("Прочее", False))
+            if dom not in DOMAINS or hidden:
+                continue
+            if dom in ("sensor", "binary_sensor") and (st.get("attributes", {}).get("device_class") == "timestamp"):
+                continue
+            out.setdefault(grp, []).append(eid)
+        key = lambda e: (DOMAINS.index(e.split(".")[0]), self.name(e).lower())  # noqa: E731
+        for g in out:
+            out[g].sort(key=key)
+        return out
+
+    def name(self, eid):
+        return (self.states.get(eid, {}).get("attributes", {}) or {}).get("friendly_name") or eid
+
+    def rebuild(self):
+        self.groups = self.visible()
+        names = ["Все"] + sorted(g for g in self.groups if g not in ("Планшет", "Прочее")) + \
+            [g for g in ("Прочее", "Планшет") if g in self.groups]
+        if self.cur not in names:
+            self.cur = "Все"
+        for c in self.tabs.get_children():
+            c.destroy()
+        for n in names:
+            b = Gtk.Button(label=n, xalign=0)
+            b.get_children()[0].set_halign(Gtk.Align.START)
+            if n == self.cur:
+                b.get_style_context().add_class("sel")
+            b.connect("clicked", self.pick, n)
+            self.tabs.pack_start(b, False, False, 0)
+        self.tabs.show_all()
+        self.fill()
+
+    def pick(self, _b, name):
+        self.cur = name
+        self.rebuild()
+        self.scroll.get_vadjustment().set_value(0)
+
+    def fill(self):
+        for c in self.flow.get_children():
+            c.destroy()
+        self.tiles = {}
+        self.htitle.set_text(self.cur)
+        ids = [e for g, l in self.groups.items() if (self.cur == "Все" and g != "Планшет") or g == self.cur for e in l]
+        if self.cur == "Все":
+            ids.sort(key=lambda e: (DOMAINS.index(e.split(".")[0]), self.name(e).lower()))
+        for eid in ids:
+            t = self.make_tile(eid)
+            self.tiles[eid] = t
+            self.flow.add(t["btn"])
+            self.paint(t, self.states[eid])
+        self.flow.show_all()
+
+    def make_tile(self, eid):
+        btn = Gtk.Button(width_request=200, height_request=104, relief=Gtk.ReliefStyle.NONE)
+        btn.get_style_context().add_class("tile")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        nm = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2, ellipsize=Pango.EllipsizeMode.END)
+        nm.get_style_context().add_class("name")
+        val = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        val.get_style_context().add_class("val")
+        box.pack_start(nm, False, False, 0)
+        box.pack_end(val, False, False, 0)
+        btn.add(box)
+        dom = eid.split(".")[0]
+        if dom in TOGGLE:
+            btn.connect("clicked", lambda *_: self.backend.service(dom, "toggle", eid))
+        elif dom in PRESS:
+            btn.connect("clicked", lambda *_: self.backend.service(dom, PRESS[dom], eid))
+        else:
+            btn.set_can_focus(False)
+        return {"btn": btn, "name": nm, "val": val, "sig": None}
+
+    def paint(self, t, st):
+        eid = st["entity_id"]
+        dom = eid.split(".")[0]
+        txt = fmt_state(st) if dom not in PRESS else ("Запустить" if dom != "scene" else "Включить")
+        sig = (st.get("state"), txt, st.get("attributes", {}).get("friendly_name"))
+        if sig == t["sig"]:
+            return
+        t["sig"] = sig
+        t["name"].set_text(self.name(eid))
+        t["val"].set_text(txt)
+        sc = t["btn"].get_style_context()
+        for c in ("on", "press", "off2"):
+            sc.remove_class(c)
+        if st.get("state") == "unavailable":
+            sc.add_class("off2")
+        elif dom in PRESS:
+            sc.add_class("press")
+        elif st.get("state") in ON_STATES and dom not in ("sensor", "weather"):
+            sc.add_class("on")
+
+
+def main():
+    w = Panel()
+    w.connect("destroy", Gtk.main_quit)
+    w.show_all()
+    w.stack.set_visible_child_name("msg")
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

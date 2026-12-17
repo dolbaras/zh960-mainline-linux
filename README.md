@@ -11,7 +11,7 @@
 рендеринг (`lima` + Mesa), звук, Wi-Fi/Bluetooth, зарядка, акселерометр. Ядро — mainline с небольшим числом патчей
 и собственными драйверами; Android с планшета удалён, при включении сразу грузится Linux (~19 с до SSH).
 
-Авторы: **Dolbaras**, при участии Claude (Anthropic). Состояние на **12.12.2026**, образ ядра **#89**.
+Авторы: **Dolbaras**, при участии Claude (Anthropic). Состояние на **17.12.2026**, образ ядра **#90**.
 
 > ⚠️ Проект для энтузиастов. Скрипты пишут в раздел `recovery`, `expdb` и `/data` планшета и меняют `misc`
 > (удаление Android). Раздел `boot` и защиту от записи не трогайте. Перед экспериментами сделайте полный бэкап eMMC
@@ -25,21 +25,21 @@
 | CPU / память | 4 ядра (SMP), 930 МБ ОЗУ, ZRAM (zstd), частоты 598 / 747 / 1040 МГц (`zh960-cpufreq`, ondemand), arch timer |
 | Экран | собственный KMS-драйвер `mt6582-ovl-drm` (OVL → COLOR → BLS → RDMA → DSI → ICN6201), подсветка BLS, снимок экрана через debugfs |
 | GPU | Mali-400 через mainline `lima`, домен питания `mt6582-mfg-pd`, Phosh/phoc на GLES2 |
-| Тач | Silead GSL1680 (опрос 8 мс), калибровка матрицей libinput, утилита проверки (`zh960-touch-calib`) |
+| Тач | Silead GSL1680 (опрос 8 мс), калибровка матрицей libinput по сырым отсчётам (83 точки), растяжка края в драйвере (`silead_edge_fix`), утилита калибровки (`zh960-touch-calib`) |
 | Кнопки | питание и VOL+ (PMIC), VOL− (матрица клавиатуры) |
 | Питание | зарядка MT6323 (шунт 200 мОм), **ограничение заряда для работы 24/7** (`charge_control_end_threshold`, `charge_behaviour`), выключение при разряде через UPower |
 | Wi-Fi / Bluetooth | connsys MT6627 (`connsys/`), постоянный MAC из NVRAM, NetworkManager, BLE-сканирование |
 | Звук | ALSA-карта `mt6582-afe`: динамик, встроенный микрофон, дуплекс; UCM2 для PulseAudio |
 | Датчики | акселерометр da217 → автоповорот (`iio-sensor-proxy`) |
 | Время | RTC MT6323 (год от 1968, как у прошивок MTK) |
-| Home Assistant | Core + Mosquitto на планшете, панель `zh960-ha` (GTK3 + WebKit2GTK), режим «киоск» |
+| Home Assistant | Core + Mosquitto на планшете; нативная панель `zh960-panel` (GTK3 без WebKit, ~43 МБ, вход как в приложении HA) и веб-панель `zh960-ha` (WebKit2GTK); BLE-датчики через интеграцию `bluetooth` |
 
 Не работает / не начато: камеры, 3G/GPS/FM, USB-host (OTG), наушники (ACCDET), аппаратное декодирование видео
 (VDEC в mainline нет). Подробнее — [`docs/STATUS.md`](docs/STATUS.md).
 
 ### Два режима интерфейса
 - **F (планшет)** — Phosh с экраном блокировки.
-- **S (сервер + панель)** — только `phoc`, экранная клавиатура и панель Home Assistant на весь экран; экран гаснет по
+- **S (сервер + панель)** — только `phoc`, экранная клавиатура и нативная панель Home Assistant на весь экран (веб-интерфейс HA — кнопка «Веб HA»); экран гаснет по
   таймеру, первое касание только будит. Переключение: `zh960-mode server|tablet|status`
   (пакет [`zh960-ui-kiosk`](nura/aports/zh960-ui-kiosk)).
 
@@ -79,7 +79,7 @@ display) running **mainline Linux 7.4-rc5** with **Nura** (postmarketOS/Alpine, 
 rendering (`lima` + Mesa), audio, Wi-Fi/Bluetooth, charging, accelerometer. The kernel is mainline plus a small set of
 patches and our own drivers. Android has been removed from the tablet; it boots straight into Linux (~19 s to SSH).
 
-Authors: **Dolbaras**, with Claude (Anthropic). State as of **2026-12-12**, kernel image **#89**.
+Authors: **Dolbaras**, with Claude (Anthropic). State as of **2026-12-17**, kernel image **#90**.
 
 > ⚠️ Enthusiast project. The scripts write to the tablet's `recovery` partition, `expdb` and `/data` and change
 > `misc` (Android removal). Do not touch the `boot` partition or write protection. Take a full eMMC backup first
@@ -93,21 +93,21 @@ Authors: **Dolbaras**, with Claude (Anthropic). State as of **2026-12-12**, kern
 | CPU / memory | 4 cores (SMP), 930 MB RAM, ZRAM (zstd), 598 / 747 / 1040 MHz (`zh960-cpufreq`, ondemand), arch timer |
 | Display | own KMS driver `mt6582-ovl-drm` (OVL → COLOR → BLS → RDMA → DSI → ICN6201), BLS backlight, screenshots through debugfs |
 | GPU | Mali-400 with mainline `lima`, power domain `mt6582-mfg-pd`, Phosh/phoc on GLES2 |
-| Touch | Silead GSL1680 (8 ms polling), libinput calibration matrix, test utility (`zh960-touch-calib`) |
+| Touch | Silead GSL1680 (8 ms polling), libinput matrix fitted to raw samples (83 points), edge stretch in the driver (`silead_edge_fix`), calibration tool (`zh960-touch-calib`) |
 | Buttons | power and VOL+ (PMIC), VOL− (keypad matrix) |
 | Power | MT6323 charger (200 mΩ shunt), **charge limit for 24/7 use** (`charge_control_end_threshold`, `charge_behaviour`), power-off on low battery via UPower |
 | Wi-Fi / Bluetooth | MT6627 connsys (`connsys/`), persistent MAC from NVRAM, NetworkManager, BLE scanning |
 | Audio | ALSA card `mt6582-afe`: speaker, built-in microphone, duplex; UCM2 for PulseAudio |
 | Sensors | da217 accelerometer → auto-rotation (`iio-sensor-proxy`) |
 | Clock | MT6323 RTC (year base 1968, like MTK firmwares) |
-| Home Assistant | Core + Mosquitto on the tablet, `zh960-ha` panel (GTK3 + WebKit2GTK), kiosk mode |
+| Home Assistant | Core + Mosquitto on the tablet; native `zh960-panel` (GTK3, no WebKit, ~43 MB, signs in like the HA app) and the web panel `zh960-ha` (WebKit2GTK); BLE sensors via the `bluetooth` integration |
 
 Not working / not started: cameras, 3G/GPS/FM, USB host (OTG), headphones (ACCDET), hardware video decoding (no VDEC
 in mainline). Details: [`docs/STATUS.md`](docs/STATUS.md) (in Russian).
 
 ### Two UI modes
 - **F (tablet)** — Phosh with a lock screen.
-- **S (server + panel)** — only `phoc`, the on-screen keyboard and a full-screen Home Assistant panel; the screen blanks
+- **S (server + panel)** — only `phoc`, the on-screen keyboard and a full-screen native Home Assistant panel (the web UI is one button away); the screen blanks
   on a timer and the first touch only wakes it. Switch with `zh960-mode server|tablet|status`
   (package [`zh960-ui-kiosk`](nura/aports/zh960-ui-kiosk)).
 

@@ -26,5 +26,5 @@ if [ -f /data/nvram/APCFG/APRDEB/WIFI ] && [ ! -f /etc/firmware/nvram/WIFI ]; th
 fi
 
 # предел заряда батареи для 24/7 (значение — /etc/conf.d/zh960-charge)
-rc-update add zh960-charge default >/dev/null 2>&1; rc-update -u >/dev/null 2>&1  # -u: пересчитать кэш зависимостей (иначе новая служба не стартует до следующего пересчёта)
+rc-update add zh960-charge default >/dev/null 2>&1; rc-update add zh960-lowbatt default >/dev/null 2>&1; rc-update -u >/dev/null 2>&1  # -u: пересчитать кэш зависимостей (иначе новая служба не стартует до следующего пересчёта)
 exit 0

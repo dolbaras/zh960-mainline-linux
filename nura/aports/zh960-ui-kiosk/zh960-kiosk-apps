@@ -4,8 +4,24 @@
 if command -v phosh-osk-stevia >/dev/null 2>&1; then
 	phosh-osk-stevia --allow-replacement &
 fi
-# панель перезапускается, если закрылась или упала (сессия при этом не разваливается)
+# одноразовая команда вместо панели (zh960-mode calibrate): файл читается и удаляется, после выхода программы стартует панель HA
+ONCE="$HOME/.cache/zh960-kiosk-once"
+if [ -f "$ONCE" ]; then
+	CMD=$(cat "$ONCE"); rm -f "$ONCE"
+	$CMD
+fi
+# Панель: по умолчанию нативная zh960-panel (GTK, ~45 МБ, без WebKit). Кнопка «Веб HA» в ней создаёт флаг — тогда запускается
+# веб-интерфейс HA (zh960-ha, с кнопкой «← Панель»). ZH960_PANEL=web — всегда веб, как раньше. Перезапуск при падении.
+WEB="$HOME/.cache/zh960-kiosk-web"
+URL="${ZH960_HA_URL:-http://localhost:8123}"
 while :; do
-	zh960-ha --kiosk "${ZH960_HA_URL:-http://localhost:8123}"
-	sleep 2
+	if [ "${ZH960_PANEL:-native}" = web ] || ! command -v zh960-panel >/dev/null 2>&1; then
+		zh960-ha --kiosk "$URL"
+	elif [ -f "$WEB" ]; then
+		rm -f "$WEB"
+		zh960-ha --kiosk --back "$URL"
+	else
+		zh960-panel
+	fi
+	sleep 1
 done

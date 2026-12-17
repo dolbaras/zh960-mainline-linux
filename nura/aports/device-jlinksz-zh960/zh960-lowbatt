@@ -1,0 +1,20 @@
+#!/bin/sh
+# Аварийное выключение при разряде, не зависящее от UPower/сессии (в серверном режиме UPower может не работать):
+# при статусе Discharging и ёмкости <= LOWBATT_PERCENT (или напряжении <= LOWBATT_MV) несколько проверок подряд -> poweroff.
+# Каждый шаг пишется в /var/log/zh960-lowbatt.log (с sync), чтобы после выключения было видно, кто и когда его инициировал.
+B=/sys/class/power_supply/battery
+PCT=${LOWBATT_PERCENT:-4}; MV=${LOWBATT_MV:-3400}; n=0
+log() { echo "$(date '+%F %T') up=$(cut -d' ' -f1 /proc/uptime) $*" >> /var/log/zh960-lowbatt.log; sync; }
+log "старт: порог ${PCT}% / ${MV} мВ"
+while :; do
+	st=$(cat $B/status 2>/dev/null); cap=$(cat $B/capacity 2>/dev/null); mv=$(( $(cat $B/voltage_now 2>/dev/null || echo 9999999) / 1000 ))
+	if [ "$st" = "Discharging" ] && { [ "${cap:-100}" -le "$PCT" ] || [ "$mv" -le "$MV" ]; }; then
+		n=$((n + 1)); log "низкий заряд: ${cap}% ${mv} мВ (проверка $n/3)"
+		if [ $n -ge 3 ]; then log "poweroff"; poweroff; sleep 120; fi
+	else
+		n=0
+	fi
+	# раз в час — отметка, что сторож жив
+	[ "$(( $(cut -d. -f1 /proc/uptime) % 3600 ))" -lt 30 ] && log "жив: $st ${cap}% ${mv} мВ"
+	sleep 20
+done

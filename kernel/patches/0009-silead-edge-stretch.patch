@@ -1,0 +1,38 @@
+--- a/drivers/input/touchscreen/silead.c
++++ b/drivers/input/touchscreen/silead.c
+@@ -26,6 +26,27 @@
+ 
+ #include <linux/unaligned.h>
+ 
++/*
++ * ZH960: у края длинной оси (после axis-swap/invert из DT это ABS_MT_POSITION_Y) сигнал датчика «сплющен» — последние ~100 единиц
++ * сырого Y соответствуют ~26 px экрана, а вся полоса у стекла читается почти одним значением; аффинная матрица libinput этого не
++ * исправит (шторка Phosh не открывалась с этого края). Y > edge_knee растягивается: knee + (Y-knee)*gain/1000 (может выйти за
++ * максимум оси — libinput/матрица это переносят). edge_knee = 0 — выключено. Меняется на лету: /sys/module/silead/parameters/.
++ */
++static int edge_knee = 1500;
++static int edge_gain = 1600;
++module_param(edge_knee, int, 0644);
++MODULE_PARM_DESC(edge_knee, "Y above this value is stretched (0 = off)");
++module_param(edge_gain, int, 0644);
++MODULE_PARM_DESC(edge_gain, "Stretch gain for Y above edge_knee, in thousandths");
++
++static void silead_edge_fix(struct touchscreen_properties *prop, struct input_mt_pos *pos)
++{
++	int knee = READ_ONCE(edge_knee), gain = READ_ONCE(edge_gain);
++
++	if (knee > 0 && gain > 0 && pos->y > knee)
++		pos->y = knee + ((pos->y - knee) * gain) / 1000;
++}
++
+ #define SILEAD_TS_NAME		"silead_ts"
+ 
+ #define SILEAD_REG_RESET	0xE0
+@@ -298,6 +319,7 @@
+ 		touchscreen_set_mt_pos(&data->pos[touch_nr], &data->prop,
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_X_OFF]) & 0xfff,
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_Y_OFF]) & 0xfff);
++		silead_edge_fix(&data->prop, &data->pos[touch_nr]);
+ 		touch_nr++;
+ 	}
+ 
