@@ -21,7 +21,7 @@ p=sys.argv[1]; s=open(p).read()
 add='config PHY_MT6582_USB\n\ttristate "MediaTek MT6582 USB2 PHY (device only)"\n\tdepends on OF && HAS_IOMEM\n\tselect GENERIC_PHY\n\thelp\n\t  Minimal USB2 PHY for MT6582.\n\n'
 s=s.replace("config PHY_MTK_TPHY", add+"config PHY_MTK_TPHY",1); open(p,"w").write(s)
 PY
-"$K/scripts/config" --file "$K/.config" -e USB_MUSB_HDRC -e USB_MUSB_MEDIATEK -e PHY_MT6582_USB -e USB_ROLE_SWITCH -e USB_GADGET -e USB_ETH -e USB_ETH_EEM -d USB_MUSB_DUAL_ROLE -e USB_MUSB_GADGET -d USB_MUSB_SUNXI -d USB_MUSB_TUSB6010 -d USB_MUSB_OMAP2PLUS -d USB_MUSB_DSPS -d USB_MUSB_UX500 -e INET -e NETDEVICES -e UNIX -e DEVTMPFS -e DEVTMPFS_MOUNT -e TTY -e UNIX98_PTYS -e PROC_FS -e SYSFS
+"$K/scripts/config" --file "$K/.config" -e USB_MUSB_HDRC -e USB_MUSB_MEDIATEK -e PHY_MT6582_USB -e USB_ROLE_SWITCH -e USB_GADGET -e USB_ETH -e USB_ETH_EEM -d USB_MUSB_GADGET -d USB_MUSB_HOST -e USB_MUSB_DUAL_ROLE -d USB_MUSB_SUNXI -d USB_MUSB_TUSB6010 -d USB_MUSB_OMAP2PLUS -d USB_MUSB_DSPS -d USB_MUSB_UX500 -e INET -e NETDEVICES -e UNIX -e DEVTMPFS -e DEVTMPFS_MOUNT -e TTY -e UNIX98_PTYS -e PROC_FS -e SYSFS
 
 # 1a2) платформа CONSYS/PMIC MT6582: pwrap+MT6323 без IRQ (патч 0005), затворы клоков, домен питания CONN
 if ! grep -q mt6582-pwrap "$K/drivers/soc/mediatek/mtk-pmic-wrap.c"; then git -C "$K" apply "$P/kernel/patches/0005-mt6582-pwrap-mt6323-noirq-clk-conn-pd.patch"; fi
@@ -93,6 +93,10 @@ KEOF
 # самовосстановление (2026-12-09): детектор жёстких блокировок buddy (соседний CPU следит), паника -> перезагрузка, pstore
 "$K/scripts/config" --file "$K/.config" -e HARDLOCKUP_DETECTOR -e HARDLOCKUP_DETECTOR_PREFER_BUDDY -e HARDLOCKUP_DETECTOR_BUDDY --set-val PANIC_TIMEOUT 10 -e PSTORE_RAM
 cp "$P/kernel/files/zh960-board.c" "$K/drivers/soc/mediatek/"
+# OTG (хост/устройство, VBUS по GPIO12, ID по GPIO17) + USB-последовательные адаптеры (Zigbee-стики) модулями
+cp "$P/kernel/files/zh960-otg.c" "$K/drivers/soc/mediatek/"
+grep -q zh960-otg "$K/drivers/soc/mediatek/Makefile" || echo 'obj-$(CONFIG_USB_ROLE_SWITCH) += zh960-otg.o' >> "$K/drivers/soc/mediatek/Makefile"
+"$K/scripts/config" --file "$K/.config" -e USB_SERIAL -m USB_ACM -m USB_SERIAL_CP210X -m USB_SERIAL_CH341 -m USB_SERIAL_FTDI_SIO -m USB_SERIAL_PL2303 -e USB_SERIAL_GENERIC -e USB_HIDDEV -e USB_STORAGE
 # частота CPU 598–1040 МГц (ARMPLL, без смены напряжения) — модулем, грузится из /etc/modules-load.d/zh960.conf (пакет устройства)
 cp "$P/kernel/files/zh960-cpufreq.c" "$K/drivers/cpufreq/"
 grep -q zh960-cpufreq "$K/drivers/cpufreq/Makefile" || echo 'obj-m += zh960-cpufreq.o' >> "$K/drivers/cpufreq/Makefile"

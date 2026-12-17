@@ -31,6 +31,9 @@
 #define COMBO_IOC_GPS_HWVER	6
 #define COMBO_IOC_RTC_FLAG	7
 #define COMBO_IOC_CO_CLOCK_FLAG	8
+/* mnld из Android 7.1 (ядро 3.4.67 MT6582) нумерует так: 7/8 — версии IC, 9 — RTC, 10 — флаг co-clock */
+#define COMBO_IOC_RTC_FLAG_V2	9
+#define COMBO_IOC_CO_CLOCK_FLAG_V2	10
 
 /* The STP parser drops frames with a longer payload. */
 #define GPS_TX_MAX		2048
@@ -161,6 +164,7 @@ static long gps_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		return 0;
 
 	case COMBO_IOC_RTC_FLAG:
+	case COMBO_IOC_RTC_FLAG_V2:
 		/*
 		 * 1 tells the engine the RTC lost power and its time is not
 		 * to be trusted. Nothing on mainline records that, so report
@@ -169,6 +173,7 @@ static long gps_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		return 0;
 
 	case COMBO_IOC_CO_CLOCK_FLAG:
+	case COMBO_IOC_CO_CLOCK_FLAG_V2:
 		return mtk_wcn_wmt_co_clock_flag_get();
 
 	default:

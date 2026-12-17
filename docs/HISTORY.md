@@ -304,3 +304,15 @@ Lineage `bootimg.img`, ramdisk — тот же, но без zygote: вместо
 - **Тач/панель (2026-12-17):** калибровка v2 по сырым отсчётам (83 точки), растяжка края в драйвере silead (патч 0009, ядро #90), русская раскладка ОСК, ondemand up_threshold 40, лёгкая панель S (lite-JS, D-Bus-заглушки, пакеты ui-kiosk r5 и ha-panel r3), сторож `zh960-lowbatt`. Пакет ядра r9.
 - Zigbee: на планшете нет радио 802.15.4 (MT6627 = Wi-Fi/BT/FM/GPS); путь — USB-стик через USB-host/OTG (PLAN C.6) + zigbee2mqtt/ZHA.
 - **Нативная панель и BLE (2026-12-17):** `zh960-panel` (GTK3 без WebKit, вход через OAuth HA, WebSocket) заменила WebKit-панель в режиме S по умолчанию (RAM used 448 → 317 МБ); `zh960-ha --back`; Bluetooth в HA (`bluetooth:`, aiousbwatcher/serialx/xiaomi-ble/bthome-ble, shim Cryptodome), HA видит LYWSD03MMC.
+- **USB-host (2026-12-17):** по дизассемблированию стокового ядра найдены VBUS = GPIO12 и ID = GPIO17; драйвер `zh960-otg`, musb в OTG, PHY `set_mode`, ядро #91 (пакет r10), модули USB-serial. Измерено программное декодирование: 720p H.264 1,8× реального времени. Разобраны камеры/3G/GPS/FM/наушники — причины, почему не сделаны (STATUS, ловушка 47).
+
+## 2026-12-17 (вечер): ACCDET, FM, GPS
+- `mt6582-afe`: детект джека по ACCDET, UCM `Headphones`; пакеты ядра r11 / device r30 (образ #91 не менялся).
+- FM-чип поднят (fmctl), звукового тракта нет. GPS: стоковый движок запускается в chroot, NMEA пока нет (STATUS 48–50).
+
+## 2026-12-17 (поздний вечер): Android возвращён для исследования
+- Copy /data → `backup/data-linux-20261217.tar.gz`; Android поднят с рабочим adb (файлы в /data из Linux); снят пакет данных в `research/android-live/` (камеры GC2355/GC030A, модем, кодеки, GPIO, логи).
+- GPS: mnld+libmnl в chroot запускается и качает DSP, ответа чипа нет (STATUS 50). ioctl 9/10 в stp_chrdev_gps.c, пакет ядра r12.
+
+## 2026-12-17 (ночь): итоги исследования
+- GPS: проверено, что остановка bluetoothd/HA не снимает молчание чипа (BT-функция WMT остаётся `b:2` из-за `stpbt-vhci-bridge`). Сняты логи WMT Android (dm_gps2), дампы AFE при FM, GPIO камер. Сервисы bluetooth и homeassistant возвращены.

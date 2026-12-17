@@ -32,6 +32,7 @@
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/seq_file.h>
+#include <sound/jack.h>
 #include <sound/control.h>
 #include <sound/core.h>
 #include <sound/initval.h>
@@ -172,6 +173,10 @@ struct mt6582_afe {
 	bool ul_on;		/* UL-аналог */
 	bool spk_on;		/* ручка «Speaker Amp» */
 	bool amp_on;
+	bool hp;		/* наушники вставлены (ACCDET) — усилитель динамика выключен */
+	int hp_raw;		/* STATE_RG ACCDET: биты 7:6 (3 = нет джека) */
+	struct snd_jack *jack;
+	struct delayed_work jack_work;
 	int gain;
 	int vol;		/* 0..VOL_STEPS, «Master Playback Volume» */
 	int mic_gain;
@@ -198,6 +203,7 @@ static void spk_amp(struct mt6582_afe *a, bool on)
 	unsigned int pin = GPIO_SPK_AMP, reg = GPIO_DOUT + 0x10 * (pin / 16), bit = BIT(pin % 16);
 	u32 v = readl(a->gpio + reg);
 
+	on = on && !a->hp;		/* с наушниками динамик молчит */
 	writel(on ? (v | bit) : (v & ~bit), a->gpio + reg);
 	a->amp_on = on;
 }
@@ -802,6 +808,85 @@ static int regs_show(struct seq_file *m, void *unused)
 }
 DEFINE_SHOW_ATTRIBUTE(regs);
 
+/*
+ * Детект джека наушников: блок ACCDET в MT6323 (регистры по reg_accdet.h стока). Прерывание PMIC не заведено — опрос 300 мс.
+ * STATE_RG[7:6] (A,B компараторов): 3 = джек пуст, иначе вставлено (0 — наушники, 1 — гарнитура с микрофоном).
+ * Выход на наушники — те же буферы L/R, что и на усилитель динамика (GPIO119), поэтому при вставке усилитель отключается.
+ */
+#define ACC_CKPDN_CLR		0x10c	/* TOP_CKPDN1_CLR: бит 9 = тактирование ACCDET */
+#define ACC_RST_SET		0x116
+#define ACC_RST_CLR		0x118
+#define ACC_CTRL		0x77c
+#define ACC_STATE_SWCTRL	0x77e
+#define ACC_PWM_WIDTH		0x780
+#define ACC_PWM_THRESH		0x782
+#define ACC_EN_DELAY		0x784
+#define ACC_DEB0		0x786
+#define ACC_DEB1		0x788
+#define ACC_DEB3		0x78c
+#define ACC_STATE_RG		0x794
+
+static void accdet_hw_init(struct mt6582_afe *a)
+{
+	regmap_write(a->pmic, ACC_CKPDN_CLR, BIT(9));
+	regmap_write(a->pmic, ACC_RST_SET, BIT(4));
+	usleep_range(100, 200);
+	regmap_write(a->pmic, ACC_RST_CLR, BIT(4));
+	pm_wr(a, ACC_PWM_WIDTH, 0x500);
+	pm_wr(a, ACC_PWM_THRESH, 0x500);
+	pm_wr(a, ACC_STATE_SWCTRL, 0x07);		/* CMP | VTH | MICBIAS */
+	pm_wr(a, ACC_EN_DELAY, (1 << 15) | 0x1f);
+	pm_wr(a, ACC_DEB0, 0x400);
+	pm_wr(a, ACC_DEB1, 0x400);
+	pm_wr(a, ACC_DEB3, 0x400);
+	pm_wr(a, ACC_CTRL, 1);
+}
+
+static void jack_poll(struct work_struct *w)
+{
+	struct mt6582_afe *a = container_of(w, struct mt6582_afe, jack_work.work);
+	unsigned int v = 0;
+	bool hp;
+
+	if (!regmap_read(a->pmic, ACC_STATE_RG, &v)) {
+		a->hp_raw = (v >> 6) & 3;
+		hp = a->hp_raw != 3;
+		if (hp != a->hp) {
+			mutex_lock(&a->lock);
+			a->hp = hp;
+			if (hp)
+				spk_amp(a, false);
+			else if (a->play && a->spk_on)
+				spk_amp(a, true);
+			mutex_unlock(&a->lock);
+			snd_jack_report(a->jack, hp ? SND_JACK_HEADPHONE : 0);
+			dev_info(a->dev, "джек: %s (ACCDET %#x)\n", hp ? "наушники вставлены" : "пусто", v);
+		}
+	}
+	schedule_delayed_work(&a->jack_work, msecs_to_jiffies(300));
+}
+
+static void jack_stop(void *d) { cancel_delayed_work_sync(&((struct mt6582_afe *)d)->jack_work); }
+
+static int accdet_dbg_show(struct seq_file *m, void *p)
+{
+	struct mt6582_afe *a = m->private;
+	unsigned int v;
+
+	regmap_read(a->pmic, ACC_STATE_RG, &v);
+	seq_printf(m, "STATE_RG=%#06x (A,B=%u) jack=%d\n", v, (v >> 6) & 3, a->hp);
+	regmap_read(a->pmic, ACC_CTRL, &v);
+	seq_printf(m, "CTRL=%#06x\n", v);
+	regmap_read(a->pmic, 0x790, &v);
+	seq_printf(m, "IRQ_STS=%#06x\n", v);
+	regmap_read(a->pmic, 0x792, &v);
+	seq_printf(m, "CONTROL_RG=%#06x\n", v);
+	regmap_read(a->pmic, 0x796, &v);
+	seq_printf(m, "CUR_DEB=%#06x\n", v);
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(accdet_dbg);
+
 static void afe_dbg_remove(void *d) { debugfs_remove_recursive(d); }
 
 static int afe_probe(struct platform_device *pdev)
@@ -888,12 +973,21 @@ static int afe_probe(struct platform_device *pdev)
 		if (ret)
 			return ret;
 	}
+	ret = snd_jack_new(card, "Headphone Jack", SND_JACK_HEADPHONE, &a->jack, true, false);
+	if (ret)
+		return ret;
+	a->hp_raw = 3;
+	accdet_hw_init(a);
+	INIT_DELAYED_WORK(&a->jack_work, jack_poll);
+	devm_add_action_or_reset(dev, jack_stop, a);
+	schedule_delayed_work(&a->jack_work, msecs_to_jiffies(500));
 	ret = snd_card_register(card);
 	if (ret)
 		return ret;
 	platform_set_drvdata(pdev, card);
 	a->dbg = debugfs_create_dir("mt6582-afe", NULL);
 	debugfs_create_file("regs", 0400, a->dbg, a, &regs_fops);
+	debugfs_create_file("accdet", 0400, a->dbg, a, &accdet_dbg_fops);
 	devm_add_action_or_reset(dev, afe_dbg_remove, a->dbg);
 	dev_info(dev, "звуковая карта зарегистрирована (динамик: GPIO %d, микрофон: АЦП MT6323)\n", GPIO_SPK_AMP);
 	return 0;

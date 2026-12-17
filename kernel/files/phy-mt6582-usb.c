@@ -88,9 +88,35 @@ static int mt6582_usb_phy_power_off(struct phy *phy)
 	return 0;
 }
 
+/* Роль: принудительный IDDIG в U2PHYDTM1 (0x6c/0x6d), как в mtk-tphy: 0x6d.1 = FORCE_IDDIG, 0x6c.1 = RG_IDDIG (0 = хост).
+ * Именно эти регистры стоковое ядро трогает в mt_usb_*(«let PHY resample VBUS, 0x6d/0x6c»). Питание VBUS (GPIO12) — драйвер zh960-otg. */
+static int mt6582_usb_phy_set_mode(struct phy *phy, enum phy_mode mode, int submode)
+{
+	struct mt6582_usb_phy *p = phy_get_drvdata(phy);
+
+	switch (mode) {
+	case PHY_MODE_USB_HOST:
+		SET8(p, 0x6d, 0x02);
+		CLR8(p, 0x6c, 0x02);
+		break;
+	case PHY_MODE_USB_DEVICE:
+		SET8(p, 0x6d, 0x02);
+		SET8(p, 0x6c, 0x02);
+		break;
+	case PHY_MODE_USB_OTG:
+		CLR8(p, 0x6d, 0x02);
+		break;
+	default:
+		return -EINVAL;
+	}
+	dev_info(p->dev, "режим %d: 0x6c=%02x 0x6d=%02x\n", mode, R8(p, 0x6c), R8(p, 0x6d));
+	return 0;
+}
+
 static const struct phy_ops mt6582_usb_phy_ops = {
 	.power_on = mt6582_usb_phy_power_on,
 	.power_off = mt6582_usb_phy_power_off,
+	.set_mode = mt6582_usb_phy_set_mode,
 	.owner = THIS_MODULE,
 };
 
@@ -129,5 +155,5 @@ static struct platform_driver mt6582_usb_phy_driver = {
 	.driver = { .name = "mt6582-usb-phy", .of_match_table = mt6582_usb_phy_of },
 };
 module_platform_driver(mt6582_usb_phy_driver);
-MODULE_DESCRIPTION("MediaTek MT6582 USB2 PHY (device only)");
+MODULE_DESCRIPTION("MediaTek MT6582 USB2 PHY (device/host)");
 MODULE_LICENSE("GPL");

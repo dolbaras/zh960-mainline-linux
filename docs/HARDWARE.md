@@ -104,3 +104,11 @@ VOL− = GPIO 74 (col, выход) + GPIO 75 (row, вход pull-up), mode1. ~~V
 - Динамик планшета = внешний усилитель, **GPIO 119** (выход): высокий уровень при воспроизведении (в Linux пин уже выход, DOUT=0). Регистры PMIC SPK_CON (0x52–0x6a) стоком не используются.
 - Клоки PMIC: `TOP_CKPDN1` бит 8 (RG_AUD_26M_PDN) очистить, `TOP_CKPDN2` бит 7 (AUD26M_DIV4) очистить, `TOP_CKPDN0` бит 0 (CLKSQ_EN_AUD) = 1; клок SoC — затвор INFRA_AUDIO (бит 5), без него обращение к 0x11220000 подвешивает шину.
 - IRQ AFE: SPI 104 (GIC 136), уровень low. Не реализовано: запись (UL, микрофон), частоты кроме 44.1 кГц, детект наушников (ACCDET), SRAM-буфер DL1 (сток держит 16 КБ в SRAM 0x11221000, мы используем DRAM).
+
+## USB OTG (2026-12-17)
+Источник: дизассемблирование стокового `vmlinux` (`mt65xx_usb20_vbus` @0xc0556120: `mt_set_gpio_mode/out(0x8000000c)`; чтение ID `mt_get_gpio_in(0x80000011)`) и `research/android-dump/mtgpio_pin.txt`.
+- **VBUS** = GPIO12: режим 0 (GPIO), выход, `DOUT=1` — 5 В на разъёме (без OTG: DOUT=0).
+- **ID** = GPIO17: режим 4 (EINT), вход, подтяжка вверх, `DIN=0` — OTG-кабель (хост), `DIN=1` — обычный режим.
+- Роль PHY: `U2PHYDTM1` (phy+0x6c/0x6d): бит 1 байта 0x6d = FORCE_IDDIG, бит 1 байта 0x6c = RG_IDDIG (0 = хост), как в mtk-tphy; у стока те же регистры упоминаются в сообщении «let PHY resample VBUS».
+- GPIO-банки: по 16 пинов, шаг 0x10 (DIR 0x000/0x004/0x008, DOUT set/clr 0x404/0x408, DIN 0x500; банк 1 — +0x10).
+- ACCDET (джек наушников) в MT6323: регистры 0x077A..0x079A (CTRL 0x77C, STATE_SWCTRL 0x77E, PWM/DEBOUNCE 0x780..0x78C, IRQ_STS 0x790, CONTROL_RG 0x792, STATE_RG 0x794), тактирование/сброс — TOP_CKPDN 0x108..0x10C бит 9, TOP_RST_ACCDET 0x114..0x118 бит 4 (`reg_accdet.h` из ref/vegetahd). Аналоговый тракт HP — не описан (нужен дамп).
