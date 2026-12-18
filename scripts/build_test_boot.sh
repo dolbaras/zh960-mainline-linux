@@ -35,6 +35,7 @@ cp "$P/kernel/files/include/mediatek,mt6582-clk.h" "$K/include/dt-bindings/clock
 # 1a3) тачскрин Silead GSL1680: polling-патч 0006, pinmux-мини-драйвер, I2C/input
 if ! grep -q silead_ts_poll_work "$K/drivers/input/touchscreen/silead.c"; then git -C "$K" apply "$P/kernel/patches/0006-silead-polling-mode.patch"; fi
 if ! grep -q silead_edge_fix "$K/drivers/input/touchscreen/silead.c"; then git -C "$K" apply "$P/kernel/patches/0009-silead-edge-stretch.patch"; fi
+if ! grep -q "пустой слот SD" "$K/drivers/mmc/host/mtk-sd.c"; then git -C "$K" apply "$P/kernel/patches/0010-mtk-sd-quiet-empty-slot.patch"; fi
 FWDIR="$HOME/build/zh960/fwdir"; mkdir -p "$FWDIR/silead"; cp "$P/touch-fw/builtin/silead/gsl1680-zh960.fw" "$FWDIR/silead/"  # путь без пробелов
 # прошивка тача вшита в ядро (драйвер пробуется до монтирования rootfs); вариант подбирается копированием другого id*.fw
 "$K/scripts/config" --file "$K/.config" --set-str EXTRA_FIRMWARE "silead/gsl1680-zh960.fw" --set-str EXTRA_FIRMWARE_DIR "$FWDIR"

@@ -194,6 +194,17 @@
 						regulator-min-microvolt = <3300000>;
 						regulator-max-microvolt = <3600000>;
 					};
+					/* слот SD-карты (MSDC1): VMCH питает карту, VMC — линии ввода-вывода (в стоке 3,3 В) */
+					vmc: ldo_vmc {
+						regulator-name = "vmc";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <3300000>;
+					};
+					vmch: ldo_vmch {
+						regulator-name = "vmch";
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3300000>;
+					};
 				};
 			};
 		};
@@ -409,6 +420,25 @@
 			cap-mmc-highspeed;
 			non-removable;
 			no-sd;
+			no-sdio;
+			status = "okay";
+		};
+
+		/* SD-карта (MSDC1 @0x11240000, SPI 40). Пины 66–71 уже в режиме 1 (проверено 2026-12-18), клок включён LK.
+		 * Линия определения карты платы не найдена -> опрос (broken-cd). Не проверено на живой карте. */
+		mmc1: mmc@11240000 {
+			compatible = "mediatek,mt8135-mmc";
+			reg = <0x11240000 0x1000>;
+			interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&msdc_src>, <&msdc_hclk>;
+			clock-names = "source", "hclk";
+			vmmc-supply = <&vmch>;
+			vqmmc-supply = <&vmc>;
+			bus-width = <4>;
+			max-frequency = <25000000>;
+			cap-sd-highspeed;
+			broken-cd;
+			no-mmc;
 			no-sdio;
 			status = "okay";
 		};

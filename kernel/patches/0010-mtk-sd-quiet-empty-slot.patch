@@ -1,0 +1,12 @@
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -1298,6 +1298,9 @@
+ 
+ static void msdc_track_cmd_data(struct msdc_host *host, struct mmc_command *cmd)
+ {
++	/* ZH960: пустой слот SD опрашивается раз в секунду (broken-cd) — таймауты без карты не журналируем */
++	if (!mmc_from_priv(host)->card && cmd->error == -ETIMEDOUT)
++		return;
+ 	if (host->error &&
+ 	    ((!mmc_op_tuning(cmd->opcode) && !host->hs400_tuning) ||
+ 	     cmd->error == -ETIMEDOUT))
