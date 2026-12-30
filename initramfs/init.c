@@ -137,6 +137,51 @@ static void report_and_hang(int rc_dump)
 	for (;;) sleep(1);
 }
 
+
+#ifdef ROOTFS_BOOT
+/* Защита загрузки Android (docs/ANDROID9.md): boot.sh кладёт в /data/linux/android_guard крайний срок (секунды uptime).
+ * Пока Android не создаст /data/linux/android_ok (после sys.boot_completed), по истечении срока WDT перестаёт
+ * кормиться -> сброс -> загрузчик -> флаг android_mode уже снят -> грузится Nura. /data виден кормильцу и после switch_root. */
+#include <time.h>
+#include <sys/stat.h>
+static int android_guard_expired(void)
+{
+	FILE *f = fopen("/data/linux/android_guard", "r");
+	long deadline = 0;
+	struct timespec ts;
+	if (!f) return 0;
+	if (fscanf(f, "%ld", &deadline) != 1) deadline = 0;
+	fclose(f);
+	if (deadline <= 0) return 0;
+	clock_gettime(CLOCK_BOOTTIME, &ts);
+	if (access("/data/linux/android_ok", F_OK) == 0) {
+		/* Android загрузился: при флаге android_watch следим за меткой android_alive (аптайм, её пишет zh960_alive каждые 10 с,
+		 * и только пока есть связь с ПК/роутером). Метка старше 300 с -> зависший/потерянный Android -> сброс -> Nura. */
+		long alive = 0;
+		if (access("/data/linux/android_watch", F_OK) != 0) return 0;
+		FILE *a = fopen("/data/linux/android_alive", "r");
+		if (!a) {
+			/* метки нет совсем (связь пропала до первой записи): считаем от времени создания android_ok */
+			struct stat sb;
+			if (stat("/data/linux/android_ok", &sb) != 0 || time(NULL) - sb.st_mtime <= 420) return 0;
+			FILE *m2 = fopen("/data/linux/android_failed", "w");
+			if (m2) { fprintf(m2, "watch: нет android_alive\n"); fclose(m2); sync(); }
+			return 1;
+		}
+		if (fscanf(a, "%ld", &alive) != 1) alive = 0;
+		fclose(a);
+		if (alive <= 0 || ts.tv_sec - alive <= 300) return 0;
+		FILE *m = fopen("/data/linux/android_failed", "w");
+		if (m) { fprintf(m, "watch: boottime=%ld alive=%ld\n", (long)ts.tv_sec, alive); fclose(m); sync(); }
+		return 1;
+	}
+	if (ts.tv_sec <= deadline) return 0;
+	FILE *m = fopen("/data/linux/android_failed", "w");   /* для следующей загрузки: отметка, что Android не стартовал */
+	if (m) { fprintf(m, "boottime=%ld deadline=%ld\n", (long)ts.tv_sec, deadline); fclose(m); sync(); }
+	return 1;
+}
+#endif
+
 int main(void)
 {
 	char info[512];
@@ -144,7 +189,7 @@ int main(void)
 	mount("proc", "/proc", "proc", 0, NULL);
 	mount("sysfs", "/sys", "sysfs", 0, NULL);
 	int fd = open("/dev/tty0", O_RDWR);
-	if (fd >= 0) { dup2(fd, 0); dup2(fd, 1); dup2(fd, 2); }
+	if (fd >= 0) { dup2(fd, 0); dup2(fd, 1); dup2(fd, 2); if (fd > 2) close(fd); }
 	setvbuf(stdout, NULL, _IONBF, 0);
 	struct utsname u; uname(&u);
 	printf("\n=== ZH960: init alive (PID 1), kernel %s ===\n", u.release);
@@ -227,8 +272,12 @@ int main(void)
 #endif
 #ifdef ROOTFS_BOOT
 	if (fork() == 0) {                       /* кормилец WDT живёт вечно, пока жив процесс (после switch_root тоже) */
-		for (;;) { if (wfd >= 0 && write(wfd, "x", 1) < 0) {} sleep(5); }
+		for (;;) {
+			if (wfd >= 0 && !android_guard_expired() && write(wfd, "x", 1) < 0) {}
+			sleep(5);
+		}
 	}
+	for (int i = 3; i < 256; i++) close(i);   /* fd (в т.ч. /dev/watchdog) не должны утекать в boot.sh и дальше в Android: zygote падает на «Not whitelisted» */
 	{
 		static char *const argv[] = { "/bin/busybox", "sh", "/etc/boot.sh", NULL };
 		execv(argv[0], argv);

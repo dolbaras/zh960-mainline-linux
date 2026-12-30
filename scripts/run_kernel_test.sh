@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Прошить ~/build/zh960/out/test_boot.img в recovery, перезагрузиться, дождаться Android, напечатать время жизни и reboot-reason.
 cd "$(dirname "$0")/.."
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done

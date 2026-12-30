@@ -1,0 +1,10 @@
+# Разделы eMMC ZH960 (ядро режет по blkdevparts, docs/LAYOUT.md). Linux хранится в /data (раздел p2), данные Android — /adata (p6).
+# <mount point>   <fs>   <device>                  [<device2>]   <flags>
+/recovery         emmc   /dev/block/mmcblk0p1                    flags=display="Kernel+Recovery slot";backup=1;flashimg=1
+/data             ext4   /dev/block/mmcblk0p2                    flags=display="Linux";backup=1;wipeingui;wipeduringfactoryreset
+/system           ext4   /dev/block/mmcblk0p3                    flags=display="Android System";backup=1;wipeingui;canbewiped
+/vendor           ext4   /dev/block/mmcblk0p4                    flags=display="Android Vendor";backup=1;wipeingui;canbewiped
+/cache            ext4   /dev/block/mmcblk0p5                    flags=display="Android Cache";backup=0;wipeingui;canbewiped
+/adata            ext4   /dev/block/mmcblk0p6                    flags=display="Android Data";backup=1;wipeingui;canbewiped
+/external_sd      vfat   /dev/block/mmcblk1p1    /dev/block/mmcblk1   flags=display="Micro SD";storage;wipeingui;removable
+/usb_otg          auto   /dev/block/sda1         /dev/block/sda      flags=display="USB OTG";storage;wipeingui;removable

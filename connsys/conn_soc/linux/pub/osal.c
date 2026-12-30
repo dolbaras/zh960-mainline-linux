@@ -186,6 +186,12 @@ INT32 osal_err_print(const char *str, ...)
 	return 0;
 }
 
+/* WMT_INFO/DBG/LOUD идут через pr_debug (без CONFIG_DYNAMIC_DEBUG они вырезаны): wmt_pr_info=1 печатает их как pr_info.
+ * Включать вместе с `echo 9 4 > /proc/driver/wmt_dbg` (уровень LOUD). */
+static bool wmt_pr_info;
+module_param(wmt_pr_info, bool, 0644);
+MODULE_PARM_DESC(wmt_pr_info, "print WMT info/debug messages with pr_info");
+
 INT32 osal_dbg_print(const char *str, ...)
 {
 	va_list args;
@@ -195,7 +201,10 @@ INT32 osal_dbg_print(const char *str, ...)
 	vsnprintf(tempString, DBG_LOG_STR_SIZE, str, args);
 	va_end(args);
 
-	pr_debug("%s", tempString);
+	if (wmt_pr_info)
+		pr_info("%s", tempString);
+	else
+		pr_debug("%s", tempString);
 
 	return 0;
 }
@@ -991,7 +1000,7 @@ INT32 osal_wake_lock_init(P_OSAL_WAKE_LOCK pLock)
 		return -1;
 
 	#ifdef CONFIG_PM_WAKELOCKS
-	wakeup_source_init(&pLock->wake_lock, pLock->name);
+	pLock->wake_lock = wakeup_source_register(NULL, pLock->name);
 	#else
 	wake_lock_init(&pLock->wake_lock, WAKE_LOCK_SUSPEND, pLock->name);
 	#endif
@@ -1004,7 +1013,8 @@ INT32 osal_wake_lock_deinit(P_OSAL_WAKE_LOCK pLock)
 		return -1;
 
 	#ifdef CONFIG_PM_WAKELOCKS
-	wakeup_source_trash(&pLock->wake_lock);
+	wakeup_source_unregister(pLock->wake_lock);
+	pLock->wake_lock = NULL;
 	#else
 	wake_lock_destroy(&pLock->wake_lock);
 	#endif
@@ -1017,7 +1027,7 @@ INT32 osal_wake_lock(P_OSAL_WAKE_LOCK pLock)
 		return -1;
 
 	#ifdef CONFIG_PM_WAKELOCKS
-	__pm_stay_awake(&pLock->wake_lock);
+	__pm_stay_awake(pLock->wake_lock);
 	#else
 	wake_lock(&pLock->wake_lock);
 	#endif
@@ -1031,7 +1041,7 @@ INT32 osal_wake_unlock(P_OSAL_WAKE_LOCK pLock)
 		return -1;
 
 	#ifdef CONFIG_PM_WAKELOCKS
-	__pm_relax(&pLock->wake_lock);
+	__pm_relax(pLock->wake_lock);
 	#else
 	wake_unlock(&pLock->wake_lock);
 	#endif
@@ -1048,7 +1058,7 @@ INT32 osal_wake_lock_count(P_OSAL_WAKE_LOCK pLock)
 		return -1;
 
 	#ifdef CONFIG_PM_WAKELOCKS
-	count = pLock->wake_lock.active;
+	count = pLock->wake_lock ? pLock->wake_lock->active : 0;
 	#else
 	count = wake_lock_active(&pLock->wake_lock);
 	#endif

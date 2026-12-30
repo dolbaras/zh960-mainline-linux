@@ -5,6 +5,8 @@
   flash_chunked.py FILE DEVICE OFFSET_BYTES [--yes]
   пример (recovery): flash_chunked.py img /dev/block/mmcblk0 0x2d80000 --yes
 OFFSET кратен 512. По умолчанию — только проверка без записи (dry-run)."""
+import os as _os
+_os.environ["ANDROID_SERIAL"] = _os.environ.get("ADB_SERIAL", "0123456789ABCDEF")
 import subprocess, sys, os, hashlib, tempfile
 f, dev, off = sys.argv[1], sys.argv[2], int(sys.argv[3], 0)
 go = "--yes" in sys.argv

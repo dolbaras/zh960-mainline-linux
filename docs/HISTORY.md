@@ -96,7 +96,7 @@
 - Пакеты (исходники в `nura/aports/`): `device-jlinksz-zh960` (deviceinfo, cmdline, udev-правило тача), `linux-nura-mediatek-mt6582` (готовое ядро+модули+dtb из хоста),
   `zh960-connsys` (launcher, VHCI-мост, прошивки CONSYS, служба OpenRC `zh960-connsys`: Wi-Fi/BT).
 - Порядок: `scripts/build_test_boot.sh` -> `make modules` в `~/build/zh960/linux` -> `scripts/build_connsys.sh` -> `scripts/nura_pack_kernel.sh` -> `scripts/nura_build_pkgs.sh [пакеты]`.
-  Готовые .apk: `~/build/zh960/nura/rootfs/root/.local/share/abuild/nura/armv7/` (подписаны ключом `~/build/zh960/nura/rootfs/root/.config/abuild/serj-6b1439bc.rsa*`, ключ именно с этим именем должен лежать в /etc/apk/keys).
+  Готовые .apk: `~/build/zh960/nura/rootfs/root/.local/share/abuild/nura/armv7/` (подписаны ключом `~/build/zh960/nura/rootfs/root/.config/abuild/zh960-buildbc.rsa*`, ключ именно с этим именем должен лежать в /etc/apk/keys).
 - Грабли: busybox tar под qemu-user не умеет chmod (распаковывать на хосте); maintainer в APKBUILD — с email; `pkill/pgrep -f` через ssh убивает собственную сессию (писать `[x]`-паттерн или слать скрипт через stdin);
   apk в userns на ПК не может chown => rootfs ставим НАТИВНО на планшете (`apk --root /data/linux/nura --initdb add ...`).
 - **Сеть планшета не достаёт до mirror.nura.eco** (запросы висят; Alpine CDN работает). Поэтому пакеты качаются на ПК (`apk fetch -R` в chroot -> `~/build/zh960/nura/rootfs/mirror/armv7`), индексируются и ставятся на планшете из локального репозитория (передача по USB).

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ZH960: аппаратных кнопок навигации нет — экранная панель навигации -->
+    <bool name="config_showNavigationBar">true</bool>
+    <!-- датчика освещённости нет -->
+    <bool name="config_automatic_brightness_available">false</bool>
+    <integer name="config_screenBrightnessSettingMinimum">10</integer>
+    <!-- модем 2G: SMS есть, звука звонков и мобильного интернета нет -->
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">true</bool>
+</resources>

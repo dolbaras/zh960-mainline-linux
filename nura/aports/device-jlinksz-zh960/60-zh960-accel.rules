@@ -1,3 +1,4 @@
 # Акселерометр da217 (MiraMEMS, i2c2@0x26): матрица монтажа для iio-sensor-proxy (ACCEL_MOUNT_MATRIX).
-# Из стока: direction=6 -> {X,-Y,-Z}; экран natural = портрет 800x1280 (оси относительно родной ориентации панели).
-SUBSYSTEM=="iio", KERNEL=="iio:device*", ATTR{name}=="da217", ENV{ACCEL_MOUNT_MATRIX}="1, 0, 0; 0, -1, 0; 0, 0, -1"
+# Из стока: direction=6 -> {X,-Y,-Z}, но у стока экран развёрнут на 180° (ro.sf.hwrotation=180), у нас нет,
+# поэтому X и Y ещё раз меняют знак (так же, как в Android HAL sensors.zh960). экран natural = портрет 800x1280 (оси относительно родной ориентации панели).
+SUBSYSTEM=="iio", KERNEL=="iio:device*", ATTR{name}=="da217", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, 1, 0; 0, 0, -1"

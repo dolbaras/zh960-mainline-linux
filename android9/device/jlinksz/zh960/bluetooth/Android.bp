@@ -1,0 +1,8 @@
+cc_library_shared {
+    name: "libbt-vendor",
+    proprietary: true,
+    srcs: ["libbt-vendor.c"],
+    include_dirs: ["system/bt/hci/include"],
+    shared_libs: ["liblog"],
+    cflags: ["-Wall", "-Wno-unused-parameter"],
+}

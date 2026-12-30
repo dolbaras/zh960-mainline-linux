@@ -1,0 +1,26 @@
+# ZH960: Fox запускается из нашего initramfs (initramfs/boot.sh) как ramdisk; модули ядра (usb_f_fs) уже загружены.
+on early-init
+    # ashmem в ядре 7.4 нет: libcutils должен брать memfd (нужны ro.vndk.version >= 29 и sys.use_memfd)
+    setprop ro.vndk.version 31
+    setprop sys.use_memfd true
+    mount debugfs debugfs /sys/kernel/debug
+    chmod 0755 /sys/kernel/debug
+
+on init
+    # калибровка тача так же, как в Android (матрица в нормированных координатах, десятитысячные)
+    exec - root root -- /system/bin/sh /system/bin/zh960_touchcal.sh
+    chown system system /sys/class/backlight/lcd-backlight/brightness
+    chmod 0664 /sys/class/backlight/lcd-backlight/brightness
+    # экран не гасим и не уходим в сон — планшет питается от кабеля/батареи, управление касанием
+    write /sys/class/backlight/lcd-backlight/brightness 160
+
+# Защита загрузки (initramfs/init.c): Fox поднялся — снимаем 15-минутный сторож (без метки планшет сам вернётся в Nura)
+on boot
+    write /hostdata/linux/android_ok 1
+
+# charger из TWRP помечен critical: при падении (на нашем ядре нет healthd-интерфейсов) init уходит в «reboot bootloader» и планшет
+# остаётся в загрузчике без связи. Переопределяем без critical и без автозапуска.
+service charger /charger -r
+    override
+    disabled
+    seclabel u:r:charger:s0

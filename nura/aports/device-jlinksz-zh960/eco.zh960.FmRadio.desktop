@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FM Radio
+Name[ru]=FM-радио
+Exec=/usr/bin/zh960-fm-ui
+Icon=multimedia-player
+Categories=AudioVideo;Audio;
+X-Purism-FormFactor=Workstation;Mobile;

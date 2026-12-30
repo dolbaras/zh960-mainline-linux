@@ -5,4 +5,11 @@
 O=/sys/devices/system/cpu/cpufreq/ondemand
 i=0; while [ $i -lt 30 ] && [ ! -w $O/up_threshold ]; do sleep 1; i=$((i+1)); done
 [ -w $O/up_threshold ] && echo 40 > $O/up_threshold
+# Частота 1300 МГц (сток этого планшета) с VPROC 1,25 В: модуль стартует с потолком 1040 МГц, поднимаем после загрузки
+# (сбой на высокой частоте не превратится в цикл перезагрузок на старте). Отключить: echo 1040000 > /etc/zh960-maxkhz
+P=/sys/module/zh960_cpufreq/parameters/max_khz
+if [ -w $P ]; then
+	M=$(cat /etc/zh960-maxkhz 2>/dev/null)
+	echo "${M:-1300000}" > $P
+fi
 exit 0

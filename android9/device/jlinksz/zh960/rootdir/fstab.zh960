@@ -1,0 +1,9 @@
+# Разделы eMMC режутся ядром по blkdevparts (docs/LAYOUT.md): p3 system, p4 vendor, p5 cache, p6 adata (/data Android). Linux — p2 (/hostdata).
+# <src>                  <mnt_point> <type> <mnt_flags and options>                                              <fs_mgr_flags>
+/dev/block/platform/soc/11230000.mmc/by-name/system     /system     ext4   ro,barrier=1                                                          wait
+/dev/block/platform/soc/11230000.mmc/by-name/vendor     /vendor     ext4   ro,barrier=1                                                          wait
+/dev/block/platform/soc/11230000.mmc/by-name/adata     /data       ext4   noatime,nosuid,nodev,barrier=1,data=ordered,noauto_da_alloc          wait,formattable
+/dev/block/platform/soc/11230000.mmc/by-name/cache     /cache      ext4   noatime,nosuid,nodev,barrier=1                                       wait,formattable
+# Съёмные накопители (vold): SD-карта (mmc1) и USB через OTG-кабель; FAT32, exFAT, NTFS
+/devices/platform/soc/11240000.mmc*                     auto        auto   defaults                                                              voldmanaged=sdcard1:auto
+/devices/platform/soc/11200000.usb*                     auto        auto   defaults                                                              voldmanaged=usbotg:auto

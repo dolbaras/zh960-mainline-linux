@@ -1,0 +1,19 @@
+// ZH960: ядро 7.4 без sdcardfs — возвращаем FUSE-реализацию (AOSP до коммита 68e109302)
+cc_binary {
+    srcs: ["sdcard.cpp", "fuse.cpp"],
+    name: "sdcard",
+    cflags: [
+        "-Wall",
+        "-Wno-unused-parameter",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libbase",
+        "libcutils",
+        "libminijail",
+        "libpackagelistparser",
+    ],
+    sanitize: {
+        misc_undefined: ["integer"],
+    },
+}

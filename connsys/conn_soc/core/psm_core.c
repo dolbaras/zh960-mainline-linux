@@ -1081,7 +1081,7 @@ static inline INT32 _stp_psm_notify_wmt(MTKSTP_PSM_T *stp_psm, const MTKSTP_PSM_
 
 			if (stp_psm->wmt_notify) {
 				STP_PSM_DBG_FUNC("wakeup +wake_lock(%d)\n", osal_wake_lock_count(&stp_psm->wake_lock));
-				osal_wake_lock(&stp_psm->wake_lock);
+				/* ZH960: PSM выключен, чип «не спит» никогда — источник держался бы вечно и Android не засыпал */
 				STP_PSM_DBG_FUNC("wakeup +wake_lock(%d)#\n", osal_wake_lock_count(&stp_psm->wake_lock));
 
 				STP_PSM_DBG_FUNC("mt_combo_plt_exit_deep_idle++\n");
@@ -1100,7 +1100,7 @@ static inline INT32 _stp_psm_notify_wmt(MTKSTP_PSM_T *stp_psm, const MTKSTP_PSM_
 			if (stp_psm->wmt_notify) {
 				STP_PSM_DBG_FUNC("host awake +wake_lock(%d)\n",
 						 osal_wake_lock_count(&stp_psm->wake_lock));
-				osal_wake_lock(&stp_psm->wake_lock);
+				/* ZH960: PSM выключен, чип «не спит» никогда — источник держался бы вечно и Android не засыпал */
 				STP_PSM_DBG_FUNC("host awake +wake_lock(%d)#\n",
 						 osal_wake_lock_count(&stp_psm->wake_lock));
 
@@ -1320,7 +1320,7 @@ static inline INT32 _stp_psm_enable(MTKSTP_PSM_T *stp_psm, INT32 idle_time_to_sl
 
 		if (osal_wake_lock_count(&stp_psm->wake_lock) == 0) {
 			STP_PSM_DBG_FUNC("psm_en+wake_lock(%d)\n", osal_wake_lock_count(&stp_psm->wake_lock));
-			osal_wake_lock(&stp_psm->wake_lock);
+			/* ZH960: PSM выключен, чип «не спит» никогда — источник держался бы вечно и Android не засыпал */
 			STP_PSM_DBG_FUNC("psm_en+wake_lock(%d)#\n", osal_wake_lock_count(&stp_psm->wake_lock));
 		}
 

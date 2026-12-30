@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Перезагрузка планшета обратно в Linux без прошивки: reboot (OpenRC) → Android → adb reboot recovery → ssh.
 # usage: reboot_to_linux.sh [команды для выполнения после загрузки...]   (те же, что у flash_from_linux.sh)
 cd "$(dirname "$0")/.."

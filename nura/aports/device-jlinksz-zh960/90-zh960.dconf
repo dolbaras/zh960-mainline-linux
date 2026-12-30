@@ -1,7 +1,8 @@
-# сон не работает/не нужен (планшет = сервер HA): не засыпать по простою
+# сон: от батареи — после 15 минут простоя; на зарядке не засыпать (и модуль zh960-sleep сон на зарядке отклоняет)
 [org/gnome/settings-daemon/plugins/power]
 sleep-inactive-ac-type='nothing'
-sleep-inactive-battery-type='nothing'
+sleep-inactive-battery-type='suspend'
+sleep-inactive-battery-timeout=900
 
 # GTK4 без GL (Mali-400 = GLES 2.0) — лёгкий режим
 [org/gnome/desktop/interface]

@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""GPS ZH960: стоковый движок MediaTek (mnld) в chroot, NMEA — локальным клиентам.
+
+Движок (фирменные файлы из стока, в пакет не входят: scripts/zh960_gps_deploy.sh) работает только пока есть клиенты:
+  /run/zh960-gps/nmea.sock  — для GeoClue (nmea-socket)
+  127.0.0.1:10110           — для прочих программ (nc 127.0.0.1 10110)
+ZH960_GPS_DEBUG=1 — печатать журнал движка (Android logd).
+"""
+import datetime
+import os
+import select
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = os.environ.get('ZH960_GPS_ROOT', '/var/lib/zh960-gps/root')
+RUN = '/run/zh960-gps'
+DEBUG = os.environ.get('ZH960_GPS_DEBUG') == '1'
+LINGER = 20		# с без клиентов до выключения GPS
+SILENCE = 60		# с без NMEA при работающем движке → перезапуск
+# Под Android /dev — от хоста. Там порт виден любому приложению с сетью, что обошло бы разрешение на
+# местоположение, поэтому пускаем только root и пользователя gps (GNSS HAL).
+ANDROID = os.path.exists('/dev/__properties__')
+ANDROID_UIDS = {0, 1021}
+
+
+def log(*a):
+    print('zh960-gps:', *a, flush=True)
+
+
+def mounted(path):
+    return os.path.ismount(path)
+
+
+def node(path, mode, major, minor):
+    if not os.path.exists(path):
+        os.mknod(path, mode | 0o020000, os.makedev(major, minor))
+        os.chmod(path, mode)
+
+
+def prepare():
+    subprocess.run(['modprobe', 'mtk_stp_gps_soc'], check=False)
+    major = next(int(l.split()[0]) for l in open('/proc/devices') if l.split()[1:] == ['mtk_stp_GPS_chrdev'])
+    for d in ('dev', 'proc', 'sys', 'data/gps_mnl', 'data/misc/gps', 'data/nvram/APCFG/APRDEB', 'data/agps_supl', 'sc', 'tmp'):
+        os.makedirs(os.path.join(ROOT, d), exist_ok=True)
+    dev = ROOT + '/dev'
+    if not mounted(dev):
+        subprocess.run(['mount', '-t', 'tmpfs', '-o', 'mode=755', 'tmpfs', dev], check=True)
+    if not mounted(ROOT + '/proc'):
+        subprocess.run(['mount', '-t', 'proc', 'proc', ROOT + '/proc'], check=True)
+    if not mounted(ROOT + '/sys'):
+        subprocess.run(['mount', '-t', 'tmpfs', 'tmpfs', ROOT + '/sys'], check=True)
+    os.makedirs(ROOT + '/sys/class/gpsdrv/gps', exist_ok=True)
+    for f in ('status', 'pwrctl', 'suspend', 'state', 'pwrsave'):
+        with open(ROOT + '/sys/class/gpsdrv/gps/' + f, 'w') as h:
+            h.write('0')
+    os.makedirs(dev + '/pts', exist_ok=True)
+    os.makedirs(dev + '/socket', exist_ok=True)
+    if not mounted(dev + '/pts'):
+        subprocess.run(['mount', '--bind', '/dev/pts', dev + '/pts'], check=True)
+    for name, ma, mi in (('null', 1, 3), ('zero', 1, 5), ('random', 1, 8), ('urandom', 1, 9), ('tty', 5, 0)):
+        node(f'{dev}/{name}', 0o666, ma, mi)
+    node(dev + '/stpgps', 0o666, major, 0)
+
+
+def unix_dgram(path):
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    s.bind(path)
+    os.chmod(path, 0o666)
+    return s
+
+
+def allowed(c, port=10110):
+    """Uid клиента по /proc/net/tcp; не нашли — отказ."""
+    if not ANDROID:
+        return True
+    if c.family != socket.AF_INET:
+        return False
+    peer = '0100007F:%04X' % c.getpeername()[1]
+    for line in open('/proc/net/tcp'):
+        f = line.split()
+        if f[1] == peer and f[2] == '0100007F:%04X' % port:
+            return int(f[7]) in ANDROID_UIDS
+    return False
+
+
+def fix_date(line):
+    """Движок 2013 года после фиксации может отдавать дату на 1024 недели назад — сдвигаем и пересчитываем сумму."""
+    if line[3:6] != b'RMC':
+        return line
+    body = line[1:].split(b'*')[0]
+    f = body.split(b',')
+    try:
+        d = datetime.datetime.strptime(f[9].decode(), '%d%m%y').date()
+    except (ValueError, IndexError):
+        return line
+    if d.year >= 2025:
+        return line
+    f[9] = (d + datetime.timedelta(days=7168)).strftime('%d%m%y').encode()
+    body = b','.join(f)
+    s = 0
+    for c in body:
+        s ^= c
+    return b'$' + body + b'*%02X\r\n' % s
+
+
+class Engine:
+    def __init__(self):
+        prepare()
+        self.master, self.slave = os.openpty()
+        link = ROOT + '/dev/gps'
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink(os.ttyname(self.slave), link)
+        self.logd = unix_dgram(ROOT + '/dev/socket/logdw')
+        self.hal = unix_dgram(ROOT + '/data/gps_mnl/mnld2hal')
+        env = {'ANDROID_ROOT': '/system', 'ANDROID_DATA': '/data', 'LD_LIBRARY_PATH': '/system/lib',
+               'LD_PRELOAD': '/system/lib/libxlog.so:/system/lib/libzh960stub.so'}
+        out = None if DEBUG else subprocess.DEVNULL
+        self.proc = subprocess.Popen(['/usr/sbin/chroot' if os.path.exists('/usr/sbin/chroot') else 'chroot',
+                                      ROOT, '/system/xbin/mnld'], env=env, stdout=out, stderr=out,
+                                     start_new_session=True)
+        self.buf = b''
+        self.started = self.last = time.monotonic()
+        self.go = self.started + 2	# mnld нужно время создать свой сокет
+        log('движок запущен, pid', self.proc.pid)
+
+    def command(self, code):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            s.sendto(bytes([code]), ROOT + '/data/gps_mnl/hal2mnld')
+        except OSError as e:
+            log('mnld не принял команду', code, e)
+        finally:
+            s.close()
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.command(2)
+            time.sleep(1)
+            try:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self.proc.wait()
+        for f in (self.master, self.slave):
+            os.close(f)
+        self.logd.close()
+        self.hal.close()
+        log('движок остановлен, GPS выключен')
+
+
+def main():
+    os.makedirs(RUN, exist_ok=True)
+    os.chmod(RUN, 0o755)
+    path = RUN + '/nmea.sock'
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    ux = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    ux.bind(path)
+    os.chmod(path, 0o600 if ANDROID else 0o666)
+    tcp = socket.socket()
+    tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    tcp.bind(('127.0.0.1', 10110))
+    for s in (ux, tcp):
+        s.listen(4)
+
+    # quiet: клиенты, закрывшие свою сторону отправки (nc </dev/null) — NMEA им шлём, пока send не откажет
+    clients, quiet, engine, idle_since, retry_at = [], set(), None, 0.0, 0.0
+
+    def quit_(*_):
+        raise SystemExit
+
+    signal.signal(signal.SIGTERM, quit_)
+    signal.signal(signal.SIGINT, quit_)
+
+    def drop(c):
+        clients.remove(c)
+        quiet.discard(c)
+        c.close()
+
+    try:
+        while True:
+            now = time.monotonic()
+            if clients and engine is None and now >= retry_at:
+                try:
+                    engine = Engine()
+                except Exception as e:
+                    log('запуск не удался:', e)
+                    retry_at = now + 30
+            if engine:
+                if engine.go and now >= engine.go:
+                    engine.go = 0
+                    engine.command(0)
+                    time.sleep(0.5)
+                    engine.command(3)
+                dead = engine.proc.poll() is not None
+                if dead or (clients and now - engine.last > SILENCE):
+                    log('движок', 'завершился' if dead else 'молчит', '— перезапуск')
+                    engine.stop()
+                    engine, retry_at = None, now + 5
+                elif not clients and now - idle_since > LINGER:
+                    engine.stop()
+                    engine = None
+
+            rd = [ux, tcp] + [c for c in clients if c not in quiet] + ([engine.master, engine.logd, engine.hal] if engine else [])
+            for r in select.select(rd, [], [], 1)[0]:
+                if r in (ux, tcp):
+                    c = r.accept()[0]
+                    if not allowed(c):
+                        c.close()
+                        continue
+                    c.setblocking(False)
+                    clients.append(c)
+                    if engine:
+                        engine.last = time.monotonic()
+                elif engine and r == engine.master:
+                    try:
+                        engine.buf += os.read(engine.master, 4096)
+                    except OSError:
+                        continue
+                    *lines, engine.buf = engine.buf.split(b'\n')
+                    for line in lines:
+                        line = line.strip(b'\r')
+                        if not line.startswith(b'$'):
+                            continue
+                        engine.last = time.monotonic()
+                        data = fix_date(line + b'\r\n')
+                        for c in clients[:]:
+                            try:
+                                c.sendall(data)
+                            except OSError:
+                                drop(c)
+                                idle_since = time.monotonic()
+                elif engine and r is engine.logd:
+                    d = r.recv(8192)
+                    if DEBUG:
+                        print(d[12:].replace(b'\0', b' ').decode('utf-8', 'replace').rstrip(), flush=True)
+                elif engine and r is engine.hal:
+                    r.recv(4096)
+                elif r in clients:
+                    try:
+                        if not r.recv(256):
+                            quiet.add(r)
+                    except BlockingIOError:
+                        pass
+                    except OSError:
+                        drop(r)
+                        idle_since = time.monotonic()
+    finally:
+        if engine:
+            engine.stop()
+
+
+if __name__ == '__main__':
+    if not os.path.exists(ROOT + '/system/xbin/mnld'):
+        log('нет файлов движка в', ROOT, '(см. scripts/zh960_gps_deploy.sh)')
+        sys.exit(1)
+    main()

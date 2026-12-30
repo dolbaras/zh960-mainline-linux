@@ -270,9 +270,13 @@ int _btif_suspend(p_mtk_btif p_btif)
 			i_ret = 0;
 		else {
 			if (_btif_state_get(p_btif) == B_S_ON) {
-				BTIF_ERR_FUNC("BTIF in ON state,",
-					"there are data need to be send or recev,suspend fail\n");
-				i_ret = -1;
+				/*
+				 * ZH960: PSM чипа выключен, поэтому BTIF всегда в ON и сток отменял бы любой сон.
+				 * В s2idle питание и клоки контроллера не снимаются: оставляем как есть (resume из ON
+				 * ничего не делает).
+				 */
+				BTIF_INFO_FUNC("BTIF остаётся включённым на время s2idle\n");
+				i_ret = 0;
 			} else {
 				/*
 				 * before disable BTIF controller and DMA controller

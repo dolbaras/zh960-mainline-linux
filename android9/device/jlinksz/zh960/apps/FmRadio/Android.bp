@@ -1,0 +1,12 @@
+android_app {
+    name: "Zh960FmRadio",
+    srcs: ["src/**/*.java"],
+    certificate: "platform",
+    proprietary: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    optimize: {
+        enabled: false,
+    },
+}

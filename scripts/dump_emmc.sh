@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Надёжный дамп всего eMMC MT6582: cat вместо toolbox-dd, сверка MD5 устройства и хоста.
 # ВАЖНО: toolbox dd теряет байты при записи в pipe adb — не использовать его для дампа.
 set -u

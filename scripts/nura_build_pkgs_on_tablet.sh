@@ -2,14 +2,14 @@
 # Сборка пакетов Nura НАТИВНО на планшете (armv7) — когда на ПК недоступен chroot из nura_chroot.sh
 # (Ubuntu 24.04 после перезагрузки снова ставит kernel.apparmor_restrict_unprivileged_userns=1 → unshare -Ur запрещён).
 # Требуется: планшет в Linux (ssh 10.55.0.2), пакет abuild на планшете (apk add abuild), для ядра — scripts/nura_pack_kernel.sh.
-# Подпись — тем же ключом serj-6b1439bc, что и в /etc/apk/keys планшета; закрытый ключ кладётся во временный каталог
+# Подпись — тем же ключом zh960-build, что и в /etc/apk/keys планшета; закрытый ключ кладётся во временный каталог
 # и удаляется после сборки. usage: nura_build_pkgs_on_tablet.sh [--install] [пакеты...]
 set -euo pipefail
 P=$(cd "$(dirname "$0")/.." && pwd)
 R=$HOME/build/zh960/nura/rootfs; D=$HOME/build/zh960/nura/dist; SH6="$P/scripts/sh6.sh"
 INSTALL=0; [ "${1:-}" = "--install" ] && { INSTALL=1; shift; }
 PKGS=${*:-"device-jlinksz-zh960"}
-KEY=serj-6b1439bc.rsa
+KEY=zh960-build.rsa
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/aports" "$T/bin" "$T/key"
 for p in $PKGS; do cp -r "$P/nura/aports/$p" "$T/aports/$p"; done

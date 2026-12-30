@@ -3,6 +3,8 @@
 устройстве и сверяется с принятым на хосте; при несовпадении кусок перечитывается.
 (adb exec-out теряет байты на длинных потоках — подтверждено двумя дампами.)
 usage: dump_chunked.py DEVICE SIZE_BYTES OUTFILE   — возобновляемый (OUTFILE.state)"""
+import os as _os
+_os.environ["ANDROID_SERIAL"] = _os.environ.get("ADB_SERIAL", "0123456789ABCDEF")
 import subprocess, sys, os, hashlib, time, json
 dev, size, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 BS, CH = 1048576, 64                       # блок 1 МиБ, кусок 64 блока

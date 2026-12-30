@@ -2,7 +2,8 @@
 # Клиенты сессии киоска (phoc запускает их с готовым WAYLAND_DISPLAY).
 # Экранная клавиатура (phosh-osk-stevia, как в Phosh) нужна для ввода в HA (логин, поиск); сама появляется при фокусе на поле ввода.
 if command -v phosh-osk-stevia >/dev/null 2>&1; then
-	phosh-osk-stevia --allow-replacement &
+	# перезапуск, если упадёт: без клавиатуры в киоске не войти в HA
+	( while :; do phosh-osk-stevia --allow-replacement; sleep 3; done ) &
 fi
 # одноразовая команда вместо панели (zh960-mode calibrate): файл читается и удаляется, после выхода программы стартует панель HA
 ONCE="$HOME/.cache/zh960-kiosk-once"

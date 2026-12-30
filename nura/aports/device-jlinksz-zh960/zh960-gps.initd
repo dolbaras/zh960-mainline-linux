@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+# GPS по запросу: демон слушает сокет, движок запускается только при клиентах
+description="ZH960 GPS (стоковый движок MediaTek)"
+supervisor=supervise-daemon
+command=/usr/bin/zh960-gps
+output_log=/var/log/zh960-gps.log
+error_log=/var/log/zh960-gps.log
+respawn_delay=10
+respawn_max=5
+
+depend() {
+	after zh960-connsys
+}
+
+start_pre() {
+	[ -x /var/lib/zh960-gps/root/system/xbin/mnld ] || {
+		eerror "нет файлов движка (scripts/zh960_gps_deploy.sh)"
+		return 1
+	}
+}

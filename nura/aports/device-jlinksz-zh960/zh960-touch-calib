@@ -125,6 +125,8 @@ class App(Gtk.Window):
             'raw_first': list(s[0]), 'raw_last': list(s[-1]), 'n': len(s)})
         self.ti += 1
         json.dump(self.res, open(OUT, 'w'), indent=1)
+        # измерения уже прошли через калибровку ядра — сохраняем её рядом, чтобы подгонка могла это учесть
+        open(OUT + '.kernel-calib', 'w').write(open('/sys/module/silead/parameters/calib').read())
         if self.ti >= len(TARGETS):
             self.phase = 'done'; GLib.timeout_add(6000, Gtk.main_quit)
         self.da.queue_draw()

@@ -26,6 +26,7 @@
 #include <linux/delay.h>
 #include <linux/interrupt.h>
 #include <linux/pinctrl/consumer.h>
+#include <linux/gpio/consumer.h>
 
 /* ALPS header files */
 /*#include <mtk_rtc.h>*/
@@ -124,7 +125,7 @@ BT_WIFI_V33_STATUS gBtWifiV33;
 #if CFG_WMT_WAKELOCK_SUPPORT
 static struct mutex gOsSLock;
 #ifdef CONFIG_PM_WAKELOCKS
-static struct wakeup_source wmtWakeLock;
+static struct wakeup_source *wmtWakeLock;
 #else
 static struct wake_lock wmtWakeLock;
 #endif
@@ -328,7 +329,7 @@ INT32 wmt_plat_init(UINT32 co_clock_type)
 	iret = mtk_wcn_cmb_stub_reg(&stub_cb);
 #ifdef CFG_WMT_WAKELOCK_SUPPORT
 #ifdef CONFIG_PM_WAKELOCKS
-	wakeup_source_init(&wmtWakeLock, "wmtFuncCtrl");
+	wmtWakeLock = wakeup_source_register(NULL, "wmtFuncCtrl");
 #else
 	wake_lock_init(&wmtWakeLock, WAKE_LOCK_SUSPEND, "wmtFuncCtrl");
 #endif
@@ -359,7 +360,8 @@ printk(KERN_ALERT "DEBUG: Passed %s %d now calling wmt wakelock deinit\n",__FUNC
 #ifdef CFG_WMT_WAKELOCK_SUPPORT
 #ifdef CONFIG_PM_WAKELOCKS
 printk(KERN_ALERT "DEBUG: Passed %s %d now calling wakeup_source_trash\n",__FUNCTION__,__LINE__);
-	wakeup_source_trash(&wmtWakeLock);
+	wakeup_source_unregister(wmtWakeLock);
+	wmtWakeLock = NULL;
 #else
 printk(KERN_ALERT "DEBUG: Passed %s %d now calling wake lock destroy %d\n",__FUNCTION__,__LINE__,(int)&wmtWakeLock);
 //destroy calls wakeup_source_trash with &lock->ws
@@ -711,6 +713,27 @@ static INT32 wmt_plat_gps_lna_ctrl(ENUM_PIN_STATE state)
 	static struct pinctrl *consys_pinctrl;
 
 	WMT_PLAT_DBG_FUNC("ENTER++\n");
+	{
+		struct gpio_desc *lna = mtk_wcn_consys_get_gps_lna();
+
+		if (lna) {
+			switch (state) {
+			case PIN_STA_OUT_H:
+				gpiod_set_value(lna, 1);
+				WMT_PLAT_INFO_FUNC("gps lna gpio high\n");
+				break;
+			case PIN_STA_INIT:
+			case PIN_STA_DEINIT:
+			case PIN_STA_OUT_L:
+				gpiod_set_value(lna, 0);
+				WMT_PLAT_INFO_FUNC("gps lna gpio low\n");
+				break;
+			default:
+				break;
+			}
+			return 0;
+		}
+	}
 	consys_pinctrl = mtk_wcn_consys_get_pinctrl();
 	if (NULL == consys_pinctrl) {
 		WMT_PLAT_ERR_FUNC("get consys pinctrl fail\n");
@@ -854,8 +877,8 @@ INT32 wmt_plat_wake_lock_ctrl(ENUM_WL_OP opId)
 	mutex_unlock(&gOsSLock);
 	if (WL_OP_GET == opId && counter == 1) {
 		#ifdef CONFIG_PM_WAKELOCKS
-		__pm_stay_awake(&wmtWakeLock);
-		status = wmtWakeLock.active;
+		__pm_stay_awake(wmtWakeLock);
+		status = wmtWakeLock ? wmtWakeLock->active : 0;
 		#else
 		wake_lock(&wmtWakeLock);
 		status = wake_lock_active(&wmtWakeLock);
@@ -864,8 +887,8 @@ INT32 wmt_plat_wake_lock_ctrl(ENUM_WL_OP opId)
 
 	} else if (WL_OP_PUT == opId && counter == 0) {
 		#ifdef CONFIG_PM_WAKELOCKS
-		__pm_relax(&wmtWakeLock);
-		status = wmtWakeLock.active;
+		__pm_relax(wmtWakeLock);
+		status = wmtWakeLock ? wmtWakeLock->active : 0;
 		#else
 		wake_unlock(&wmtWakeLock);
 		status = wake_lock_active(&wmtWakeLock);
@@ -873,7 +896,7 @@ INT32 wmt_plat_wake_lock_ctrl(ENUM_WL_OP opId)
 		WMT_PLAT_DBG_FUNC("WMT-PLAT: after wake_unlock(%d), counter(%d)\n", status, counter);
 	} else {
 		#ifdef CONFIG_PM_WAKELOCKS
-		status = wmtWakeLock.active;
+		status = wmtWakeLock ? wmtWakeLock->active : 0;
 		#else
 		status = wake_lock_active(&wmtWakeLock);
 		#endif

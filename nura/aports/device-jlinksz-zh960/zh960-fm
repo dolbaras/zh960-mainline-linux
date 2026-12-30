@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""FM-радио ZH960: управление приёмником MediaTek (/dev/fm) для приложений Linux и Android.
+
+Строковый протокол на 127.0.0.1:10111 (команда → ответ «S …» или «L …»):
+  on [МГц] | off | tune МГц | seek 1|-1 | scan | vol 0..15 | status
+Звук идёт аппаратно (FM → AFE → ЦАП, контролы «FM Playback Switch/Volume»). Антенна — провод наушников.
+Радио выключается, когда отключился последний клиент.
+"""
+import fcntl
+import os
+import select
+import socket
+import struct
+import subprocess
+import time
+
+BAND_LOW, BAND_HIGH, STEP = 8750, 10800, 10	# в десятках кГц
+
+
+def ioc(nr):
+    return (3 << 30) | (4 << 16) | (0xf5 << 8) | nr
+
+
+POWERUP, POWERDOWN, TUNE, SETVOL, GETRSSI, GETSTEREO = ioc(0), ioc(1), ioc(2), ioc(4), ioc(7), ioc(13)
+PRE_SEARCH, RESTORE_SEARCH, SOFT_MUTE_TUNE = ioc(45), ioc(46), ioc(63)
+
+
+def log(*a):
+    print('zh960-fm:', *a, flush=True)
+
+
+def mixer(name, value):
+    subprocess.run(['amixer', '-q', '-c', '0', 'cset', 'name=' + name, str(value)], check=False,
+                   stdout=subprocess.DEVNULL)
+
+
+def headphones():
+    """SW_HEADPHONE_INSERT из input-устройства гнезда."""
+    for n in sorted(os.listdir('/sys/class/input')):
+        if not n.startswith('event'):
+            continue
+        try:
+            if 'Headphone' not in open('/sys/class/input/%s/device/name' % n).read():
+                continue
+            path = '/dev/input/' + n
+            if not os.path.exists(path):
+                path = '/dev/' + n
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            sw = fcntl.ioctl(fd, (2 << 30) | (4 << 16) | (ord('E') << 8) | 0x1b, bytes(4))	# EVIOCGSW
+            return bool(sw[0] & 4)
+        except OSError:
+            return False
+        finally:
+            os.close(fd)
+    return False
+
+
+class Radio:
+    def __init__(self):
+        self.fd = None
+        self.freq = 10000
+        self.vol = 10
+
+    def node(self):
+        subprocess.run(['modprobe', 'mtk_fm_drv'], check=False)
+        if not os.path.exists('/dev/fm'):
+            ma, mi = map(int, open('/sys/class/fm/fm/dev').read().split(':'))
+            os.mknod('/dev/fm', 0o660 | 0o020000, os.makedev(ma, mi))
+
+    def tune_req(self, req, freq):
+        arg = bytearray(struct.pack('=BBBBHH', 0, 1, 10, 0, freq // 10, 0))
+        fcntl.ioctl(self.fd, req, arg)
+        self.freq = freq
+
+    def on(self, freq=None):
+        freq = freq or self.freq
+        if self.fd is None:
+            self.node()
+            self.fd = os.open('/dev/fm', os.O_RDWR)
+            try:
+                self.tune_req(POWERUP, freq)
+            except OSError:
+                os.close(self.fd)
+                self.fd = None
+                raise
+            fcntl.ioctl(self.fd, SETVOL, bytearray(struct.pack('=I', 15)))
+            self.volume(self.vol)
+            mixer('FM Playback Switch', 'on')
+            log('включено', freq / 100)
+        else:
+            self.tune_req(TUNE, freq)
+
+    def off(self):
+        if self.fd is None:
+            return
+        mixer('FM Playback Switch', 'off')
+        try:
+            fcntl.ioctl(self.fd, POWERDOWN, bytearray(4))
+        except OSError:
+            pass
+        os.close(self.fd)
+        self.fd = None
+        log('выключено')
+
+    def volume(self, v):
+        self.vol = max(0, min(15, v))
+        # шаг 3 дБ, 12 = 0 дБ (0x80000)
+        mixer('FM Playback Volume', 0 if not self.vol else int(0x80000 * 10 ** ((self.vol - 12) * 3 / 20)))
+
+    def probe(self, f):
+        arg = bytearray(struct.pack('@iHi', 0, f, 0))
+        try:
+            fcntl.ioctl(self.fd, SOFT_MUTE_TUNE, arg)
+        except OSError:
+            return None
+        rssi, _, valid = struct.unpack('@iHi', arg)
+        return rssi * 6 // 16 if valid else None
+
+    def search(self, freqs, first):
+        fcntl.ioctl(self.fd, PRE_SEARCH, bytearray(4))
+        found = []
+        try:
+            for f in freqs:
+                r = self.probe(f)
+                if r is None:
+                    continue
+                # из двух соседних «действительных» каналов станция — более сильный
+                if found and abs(f - found[-1][0]) == STEP:
+                    if r > found[-1][1]:
+                        found[-1] = (f, r)
+                    continue
+                found.append((f, r))
+                if first:
+                    break
+        finally:
+            fcntl.ioctl(self.fd, RESTORE_SEARCH, bytearray(4))
+        return found
+
+    def seek(self, d):
+        n = (BAND_HIGH - BAND_LOW) // STEP
+        seq = [BAND_LOW + ((self.freq - BAND_LOW) // STEP + d * i) % (n + 1) * STEP for i in range(1, n + 1)]
+        found = self.search(seq, True)
+        self.tune_req(TUNE, found[0][0] if found else self.freq)
+
+    def scan(self):
+        found = self.search(range(BAND_LOW, BAND_HIGH + 1, STEP), False)
+        self.tune_req(TUNE, self.freq)
+        return found
+
+    def status(self):
+        rssi = stereo = 0
+        if self.fd is not None:
+            try:
+                a = bytearray(4)
+                fcntl.ioctl(self.fd, GETRSSI, a)
+                rssi = struct.unpack('=i', a)[0]
+                a = bytearray(4)
+                fcntl.ioctl(self.fd, GETSTEREO, a)
+                stereo = struct.unpack('=H', a[:2])[0]
+            except OSError:
+                pass
+        return 'S on=%d freq=%.2f rssi=%d stereo=%d vol=%d hp=%d' % (
+            self.fd is not None, self.freq / 100, rssi, bool(stereo), self.vol, headphones())
+
+
+def command(radio, line):
+    w = line.split()
+    if not w:
+        return None
+    try:
+        if w[0] == 'on':
+            radio.on(int(round(float(w[1]) * 100)) if len(w) > 1 else None)
+        elif w[0] == 'off':
+            radio.off()
+        elif w[0] == 'tune':
+            f = max(BAND_LOW, min(BAND_HIGH, int(round(float(w[1]) * 100))))
+            if radio.fd is None:
+                radio.freq = f
+            else:
+                radio.tune_req(TUNE, f)
+        elif w[0] == 'vol':
+            radio.volume(int(w[1]))
+        elif w[0] == 'seek' and radio.fd is not None:
+            radio.seek(1 if int(w[1]) > 0 else -1)
+        elif w[0] == 'scan' and radio.fd is not None:
+            return 'L ' + ' '.join('%.2f:%d' % (f / 100, r) for f, r in radio.scan()) + '\n' + radio.status()
+    except (OSError, ValueError, IndexError) as e:
+        log('ошибка', line, e)
+        return 'E %s\n%s' % (e, radio.status())
+    return radio.status()
+
+
+def main():
+    srv = socket.socket()
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(('127.0.0.1', 10111))
+    srv.listen(4)
+    radio, clients, idle = Radio(), {}, time.monotonic()
+    try:
+        while True:
+            for r in select.select([srv] + list(clients), [], [], 1)[0]:
+                if r is srv:
+                    c = srv.accept()[0]
+                    c.settimeout(2)
+                    clients[c] = b''
+                    continue
+                try:
+                    data = r.recv(256)
+                    if not data:
+                        raise OSError
+                    *lines, clients[r] = (clients[r] + data)[-1024:].split(b'\n')
+                    for line in lines:
+                        reply = command(radio, line.decode('ascii', 'replace'))
+                        if reply:
+                            r.sendall((reply + '\n').encode())
+                except OSError:
+                    del clients[r]
+                    r.close()
+                    idle = time.monotonic()
+            if not clients and radio.fd is not None and time.monotonic() - idle > 5:
+                radio.off()
+    finally:
+        radio.off()
+
+
+if __name__ == '__main__':
+    main()

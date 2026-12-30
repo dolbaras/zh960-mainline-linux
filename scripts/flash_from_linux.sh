@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Цикл обновления: планшет в Linux (Nura/Alpine, ssh на 10.55.0.2) -> записать ~/build/zh960/out/test_boot.img в recovery-слот,
 # проверить md5, reboot -f (-> сразу Linux при boot-recovery в misc, иначе Android -> adb reboot recovery), дождаться ssh. Использование: flash_from_linux.sh [команды для выполнения после загрузки...]
 cd "$(dirname "$0")/.."

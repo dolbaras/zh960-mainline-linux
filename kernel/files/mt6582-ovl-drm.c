@@ -49,6 +49,7 @@
 #define L2_EN		BIT(2)
 #define L3_EN		BIT(3)
 #define L_CON_RGB565	(1 << 12)	/* поле CLRFMT [15:12] = 1 (RGB565), источник — память, без альфы */
+#define L_RGB_SWAP	BIT(25)	/* поменять местами R и B (XBGR8888/ABGR8888 от Mesa/minigbm) */
 #define L_CON_XRGB8888	((4 << 12) | 0xff)	/* CLRFMT = 4 (xRGB8888: байты B,G,R,x как DRM_FORMAT_XRGB8888), альфа отключена */
 
 #define PANEL_W		800
@@ -135,7 +136,21 @@ static void ovl_set_layer(struct mt6582_ovl *o, struct drm_plane_state *ps)
 	struct drm_framebuffer *fb = ps->fb;
 	dma_addr_t addr = drm_fb_dma_get_gem_addr(fb, ps, 0);
 
-	writel(fb->format->format == DRM_FORMAT_XRGB8888 ? L_CON_XRGB8888 : L_CON_RGB565, o->ovl + OVL_L2_CON);
+	u32 con;
+
+	switch (fb->format->format) {
+	case DRM_FORMAT_XRGB8888:
+	case DRM_FORMAT_ARGB8888:
+		con = L_CON_XRGB8888;
+		break;
+	case DRM_FORMAT_XBGR8888:
+	case DRM_FORMAT_ABGR8888:
+		con = L_CON_XRGB8888 | L_RGB_SWAP;
+		break;
+	default:
+		con = L_CON_RGB565;
+	}
+	writel(con, o->ovl + OVL_L2_CON);
 	writel((fb->height << 16) | fb->width, o->ovl + OVL_L2_SRC_SIZE);
 	writel(0, o->ovl + OVL_L2_OFFSET);
 	writel(fb->pitches[0], o->ovl + OVL_L2_PITCH);
@@ -204,7 +219,8 @@ static const struct drm_simple_display_pipe_funcs ovl_pipe_funcs = {
 	.disable_vblank = ovl_disable_vblank,
 };
 
-static const u32 ovl_formats[] = { DRM_FORMAT_XRGB8888, DRM_FORMAT_RGB565 };
+static const u32 ovl_formats[] = { DRM_FORMAT_XRGB8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888,
+				   DRM_FORMAT_ABGR8888, DRM_FORMAT_RGB565 };
 
 /* --- виртуальный разъём --- */
 static int ovl_conn_get_modes(struct drm_connector *c)

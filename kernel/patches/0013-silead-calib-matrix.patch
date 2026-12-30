@@ -1,0 +1,65 @@
+--- a/drivers/input/touchscreen/silead.c	2026-12-20 23:32:10.741047760 +0200
++++ b/drivers/input/touchscreen/silead.c	2026-12-20 23:32:10.742047741 +0200
+@@ -24,6 +24,7 @@
+ #include <linux/irq.h>
+ #include <linux/regulator/consumer.h>
+ 
++#include <linux/math64.h>
+ #include <linux/unaligned.h>
+ 
+ /*
+@@ -47,6 +48,46 @@
+ 		pos->y = knee + ((pos->y - knee) * gain) / 1000;
+ }
+ 
++/*
++ * ZH960: калибровочная матрица в ядре (для Android, где нет LIBINPUT_CALIBRATION_MATRIX), в нормированных координатах оси (0..1):
++ *   u' = a*u + b*v + c + g*u*u + h*u*v + k*v*v
++ *   v' = d*u + e*v + f + l*u*u + m*u*v + n*v*v
++ * "calib" = a b c d e f [g h k l m n], коэффициенты в десятитысячных; единичная матрица — выключено.
++ * Параметр-массив при записи меняет только переданные элементы: пишите все 12 (шесть первых — аффинная часть).
++ * Меняется на лету: /sys/module/silead/parameters/calib (Linux/Nura применяет аффинную часть в libinput, там параметр единичный).
++ */
++static int calib[12] = { 10000, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0 };
++static int ncalib = 12;
++module_param_array(calib, int, &ncalib, 0644);
++MODULE_PARM_DESC(calib, "Calibration a b c d e f [g h k l m n] in 1/10000 (identity = 10000 0 0 0 10000 0 0 0 0 0 0 0)");
++
++static void silead_calib(struct touchscreen_properties *prop, struct input_mt_pos *pos)
++{
++	s64 mx = prop->max_x, my = prop->max_y, u, v, u2, v2;
++	s64 uu, uv, vv;
++	int c[12], i;
++
++	/* prop->max_x/y — размеры осей датчика до axis-swap из DT, а pos уже после swap/invert: меняем местами */
++	if (prop->swap_x_y)
++		swap(mx, my);
++	for (i = 0; i < 12; i++)
++		c[i] = READ_ONCE(calib[i]);
++	if (c[0] == 10000 && !c[1] && !c[2] && !c[3] && c[4] == 10000 && !c[5] &&
++	    !c[6] && !c[7] && !c[8] && !c[9] && !c[10] && !c[11])
++		return;
++	if (mx <= 0 || my <= 0)
++		return;
++	u = div64_s64((s64)pos->x * 10000, mx);
++	v = div64_s64((s64)pos->y * 10000, my);
++	uu = div64_s64(u * u, 10000);
++	uv = div64_s64(u * v, 10000);
++	vv = div64_s64(v * v, 10000);
++	u2 = div64_s64(c[0] * u + c[1] * v + c[6] * uu + c[7] * uv + c[8] * vv, 10000) + c[2];
++	v2 = div64_s64(c[3] * u + c[4] * v + c[9] * uu + c[10] * uv + c[11] * vv, 10000) + c[5];
++	pos->x = clamp_t(s64, div64_s64(u2 * mx, 10000), 0, mx);
++	pos->y = clamp_t(s64, div64_s64(v2 * my, 10000), 0, my);
++}
++
+ #define SILEAD_TS_NAME		"silead_ts"
+ 
+ #define SILEAD_REG_RESET	0xE0
+@@ -320,6 +361,7 @@
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_X_OFF]) & 0xfff,
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_Y_OFF]) & 0xfff);
+ 		silead_edge_fix(&data->prop, &data->pos[touch_nr]);
++		silead_calib(&data->prop, &data->pos[touch_nr]);
+ 		touch_nr++;
+ 	}
+ 

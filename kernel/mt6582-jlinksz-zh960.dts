@@ -16,6 +16,12 @@
 	model = "Jlinksz ZH960 (MT6582)";
 	compatible = "jlinksz,zh960", "mediatek,mt6582";
 
+	/* Номера хостов MMC фиксируем: eMMC всегда mmc0 (mmcblk0) — на этом завязаны initramfs и скрипты прошивки; SD-слот — mmc1 */
+	aliases {
+		mmc0 = &mmc0;
+		mmc1 = &mmc1;
+	};
+
 
 	/* Частота ядер для топологии/capacity (иначе «missing clock-frequency property» на каждое ядро) */
 	cpus {
@@ -40,11 +46,36 @@
 		arm,cpu-registers-not-fw-configured;
 	};
 
+	/* Android 9: первый этап init монтирует /system и /vendor только по fstab из device tree.
+	 * system/vendor — разделы eMMC p3/p4 (blkdevparts в bootargs, docs/LAYOUT.md). Для Nura узел не используется. */
+	firmware {
+		android {
+			compatible = "android,firmware";
+			fstab {
+				compatible = "android,fstab";
+				system {
+					compatible = "android,system";
+					dev = "/dev/block/platform/soc/11230000.mmc/by-name/system";
+					type = "ext4";
+					mnt_flags = "ro,barrier=1";
+					fsmgr_flags = "wait";
+				};
+				vendor {
+					compatible = "android,vendor";
+					dev = "/dev/block/platform/soc/11230000.mmc/by-name/vendor";
+					type = "ext4";
+					mnt_flags = "ro,barrier=1";
+					fsmgr_flags = "wait";
+				};
+			};
+		};
+	};
+
 	chosen {
 		#address-cells = <1>;
 		#size-cells = <1>;
 		ranges;
-		bootargs = "console=tty0 fbcon=rotate:3 loglevel=4 rdinit=/init panic=10 softlockup_panic=1 nmi_watchdog=panic g_ether.host_addr=02:5a:48:96:00:01 g_ether.dev_addr=02:5a:48:96:00:02";
+		bootargs = "console=tty0 fbcon=rotate:3 loglevel=4 rdinit=/init panic=10 softlockup_panic=1 nmi_watchdog=panic g_ether.host_addr=02:5a:48:96:00:01 g_ether.dev_addr=02:5a:48:96:00:02 androidboot.hardware=zh960 androidboot.selinux=permissive androidboot.bootdevice=11230000.mmc blkdevparts=mmcblk0:15M@57M(recovery),6144M@1436M(linux),1536M(system),256M(vendor),128M(cache),-(adata)";
 
 		framebuffer0: framebuffer@be300000 {
 			status = "disabled";	/* заменён KMS-драйвером display@14007000 (mt6582-ovl-drm); для отката убрать status */
@@ -205,6 +236,27 @@
 						regulator-min-microvolt = <3000000>;
 						regulator-max-microvolt = <3300000>;
 					};
+					/* камеры (порядок на стоке: VCAMD 1,8 -> VCAMA 2,8 -> VCAM_IO 1,8 -> VCAM_AF 2,8); включает только драйвер камеры */
+					vcama: ldo_vcama {
+						regulator-name = "vcama";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <2800000>;
+					};
+					vcamd: ldo_vcamd {
+						regulator-name = "vcamd";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+					};
+					vcamio: ldo_vcamio {
+						regulator-name = "vcamio";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+					};
+					vcamaf: ldo_vcamaf {
+						regulator-name = "vcamaf";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <2800000>;
+					};
 				};
 			};
 		};
@@ -273,6 +325,7 @@
 			vcn33_wifi-supply = <&vcn33_wifi>;
 			mediatek,pwrap-regmap = <&pwrap>;
 			memory-region = <&consys_emi>;
+			gps-lna-gpios = <&gpio2 15 GPIO_ACTIVE_HIGH>;	/* GPIO47: питание МШУ GPS (стоковый WMT-PLAT: GPS_LNA(GPIO47)) */
 		};
 
 		/* Клавиатура: матрица MT6582 = 8 строк x 9 столбцов, в KP_MEM по 16 бит (ключ = row*9+col, как в mt6779-keypad).
@@ -314,6 +367,8 @@
 			reg = <0x10005000 0x1000>;
 			jlinksz,pins = <84 1>, <85 1>, <14 0>, <2 0>, <12 0>, <17 0>,	/* 12 = VBUS OTG, 17 = ID OTG (GPIO-режим, подтяжка вверх от LK) */
 				<72 1>, <73 1>, <74 1>, <75 1>, <76 1>, <77 1>, <78 1>, <79 1>,	/* KP (VOL- = KCOL0/KROW0 = 74/75) */
+				<86 1>, <87 1>,	/* I2C1 (камеры) */
+				<47 0>,	/* GPS LNA */
 				<90 1>;	/* DISP_PWM — ШИМ подсветки (BLS); VOL+ = HOMEKEY PMIC, не KP */
 		};
 
@@ -333,6 +388,17 @@
 			compatible = "brcm,bcm6345-gpio";
 			reg-names = "dat", "set", "clr", "dirout", "dirin";
 			reg = <0x10005510 4>, <0x10005414 4>, <0x10005418 4>, <0x10005014 4>, <0x10005018 4>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			ngpios = <16>;
+			native-endian;
+		};
+
+		/* банк 2 (пины 32..47): нужен для GPIO47 = включение внешнего МШУ GPS */
+		gpio2: gpio@10005020 {
+			compatible = "brcm,bcm6345-gpio";
+			reg-names = "dat", "set", "clr", "dirout", "dirin";
+			reg = <0x10005520 4>, <0x10005424 4>, <0x10005428 4>, <0x10005024 4>, <0x10005028 4>;
 			gpio-controller;
 			#gpio-cells = <2>;
 			ngpios = <16>;
@@ -367,6 +433,35 @@
 				touchscreen-swapped-x-y;
 				silead,max-fingers = <5>;
 			};
+		};
+
+		/* --- I2C1: камеры (GC2355 0x3c, GC030A 0x21), автофокус FM50AF 0x18, EEPROM; SDA/SCL = GPIO87/86 (режим 1, по дампу стока) --- */
+		i2c1: i2c@11008000 {
+			compatible = "mediatek,mt6589-i2c";
+			reg = <0x11008000 0x70>, <0x11000280 0x80>;
+			interrupts = <GIC_SPI 45 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&pericfg CLK_PERI_I2C1>, <&pericfg CLK_PERI_AP_DMA>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <100000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+		};
+
+		/* --- камеры: отладочный драйвер bring-up (модуль zh960-cam-bringup, kernel/files/wip) --- */
+		camera: camera {
+			compatible = "jlinksz,zh960-cam-bringup";
+			vcamd-supply = <&vcamd>;
+			vcama-supply = <&vcama>;
+			vcamio-supply = <&vcamio>;
+			vcamaf-supply = <&vcamaf>;
+			/* стоковая таблица pinSet: главная RST=GPIO9 PDN=GPIO10, фронтальная RST=GPIO16 PDN=GPIO18 */
+			main-rst-gpios = <&gpio0 9 GPIO_ACTIVE_HIGH>;
+			main-pdn-gpios = <&gpio0 10 GPIO_ACTIVE_HIGH>;
+			front-rst-gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
+			front-pdn-gpios = <&gpio1 2 GPIO_ACTIVE_HIGH>;
+			i2c-bus = <&i2c1>;
 		};
 
 		/* --- I2C2: датчики и мост панели (на стоке: KXTIK1004 0x0f, msa 0x13, LIS3DH 0x19, mir3da 0x26, ICN6201 0x2d, HM8005 0x3b) ---

@@ -283,6 +283,8 @@ extern UINT32 mtk_wcn_consys_jtag_flag_ctrl(UINT32 en);
 extern UINT32 mtk_wcn_consys_soc_chipid(VOID);
 #if !defined(CONFIG_MTK_GPIO_LEGACY)
 extern struct pinctrl *mtk_wcn_consys_get_pinctrl(VOID);
+struct gpio_desc;
+extern struct gpio_desc *mtk_wcn_consys_get_gps_lna(void);
 #endif
 extern INT32 mtk_wcn_consys_set_dynamic_dump(PUINT32 buf);
 #endif /* _MTK_WCN_CMB_HW_H_ */

@@ -1,0 +1,50 @@
+# USB-gadget через configfs: adb по FunctionFS + сеть ECM (usb0 = 10.55.0.2, MAC как у Nura); те же значения, что в Android-сборке
+on early-init
+    setprop sys.usb.configfs 1
+    # штатные триггеры TWRP (init.rc) пишут в UDC ${sys.usb.controller}; без свойства после sys.usb.config=none гаджет уже не возвращается
+    setprop sys.usb.controller musb-hdrc.1.auto
+
+on init
+    # fbcon ядра рисует журнал (audit/avc) поверх GUI TWRP, а они пишут в один fb0: отвязываем консоль
+    write /sys/class/vtconsole/vtcon1/bind 0
+    mkdir /config
+    mount configfs none /config nodev noexec nosuid
+    mkdir /config/usb_gadget/g1 0770
+    write /config/usb_gadget/g1/idVendor 0x18d1
+    write /config/usb_gadget/g1/idProduct 0x4ee2
+    mkdir /config/usb_gadget/g1/strings/0x409 0770
+    write /config/usb_gadget/g1/strings/0x409/serialnumber 0123456789ABCDEF
+    write /config/usb_gadget/g1/strings/0x409/manufacturer "Jlinksz"
+    write /config/usb_gadget/g1/strings/0x409/product "ZH960 Fox recovery"
+    mkdir /config/usb_gadget/g1/functions/ffs.adb
+    mkdir /config/usb_gadget/g1/functions/ecm.usb0
+    write /config/usb_gadget/g1/functions/ecm.usb0/host_addr 02:5a:48:96:00:01
+    write /config/usb_gadget/g1/functions/ecm.usb0/dev_addr 02:5a:48:96:00:02
+    mkdir /config/usb_gadget/g1/configs/b.1 0777
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 500
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    symlink /config/usb_gadget/g1/functions/ecm.usb0 /config/usb_gadget/g1/configs/b.1/f2
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000,rmode=0770,fmode=0660
+
+on boot
+    setprop service.adb.tcp.port 5555
+    write /dev/kmsg "zh960_usb: on boot"
+    start zh960_usbkeep
+
+# запасные триггеры: 'on boot' в TWRP-init может не сработать, а sys.usb.config=none приходит всегда
+on property:sys.usb.config=none
+    write /dev/kmsg "zh960_usb: usb.config=none"
+    start zh960_usbkeep
+
+on property:sys.usb.config=adb
+    start zh960_usbkeep
+
+service zh960_usbkeep /system/bin/sh /system/bin/zh960_usb.sh
+    user root
+    group root
+    # без seclabel init не находит перехода домена для /system/bin/sh (tmpfs) и сервис не стартует
+    seclabel u:r:recovery:s0
+    disabled

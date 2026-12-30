@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Прошить ~/build/zh960/out/test_boot.img в recovery, загрузить Linux и выполнить команды на планшете по ssh (через IPv6 link-local на usb0).
 # Если планшет сейчас в Linux (ssh отвечает) — сначала перезагружает его в Android. Результат команд — в stdout.
 cd "$(dirname "$0")/.."

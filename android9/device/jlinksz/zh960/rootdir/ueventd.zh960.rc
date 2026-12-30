@@ -1,0 +1,19 @@
+/dev/dri/*                0666   system     graphics
+/dev/dri/card*            0666   system     graphics
+/dev/dri/renderD*         0666   system     graphics
+/dev/stpwmt               0660   bluetooth  bluetooth
+/dev/stpbt                0660   bluetooth  bluetooth
+/dev/wmtWifi              0660   wifi       wifi
+/dev/uinput               0660   system     input
+/dev/input/*              0660   system     input
+/dev/snd/*                0660   audio      audio
+/dev/video*               0660   system     camera
+/dev/iio:device*          0660   system     system
+/dev/gpiochip*            0660   system     system
+/dev/rtc0                 0660   system     system
+/dev/ttyUSB*              0660   system     system
+/dev/ttyACM*              0660   system     system
+/sys/class/backlight/*    brightness 0664 system system
+/sys/class/power_supply/battery  charge_control_end_threshold 0664 system system
+/dev/fuse                 0666   root       root
+/dev/wwan0at0             0660   radio      radio

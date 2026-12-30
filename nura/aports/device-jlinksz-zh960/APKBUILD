@@ -3,7 +3,7 @@ maintainer="zh960 <zh960@example.com>"
 pkgname=device-jlinksz-zh960
 pkgdesc="Jlinksz ZH960 (MT6582) tablet"
 pkgver=1
-pkgrel=30
+pkgrel=37
 url="https://nura.eco"
 license="MIT"
 arch="armv7"
@@ -14,6 +14,9 @@ depends="
 	galculator
 	zh960-ha-panel
 	py3-cairo
+	py3-gobject3
+	gtk+3.0
+	alsa-utils
 	linux-nura-mediatek-mt6582
 	postmarketos-base
 	zh960-connsys
@@ -24,7 +27,7 @@ subpackages="$pkgname-udev"
 source="
 	deviceinfo
 	kernel-cmdline.conf
-	90-zh960-touch.rules
+	25-zh960-touch.start
 	60-zh960-accel.rules
 	10-zh960-usb.start
 	20-zh960-pstore.start
@@ -55,6 +58,16 @@ source="
 	ucm-mt6582-afe.conf
 	ucm-HiFi.conf
 	zh960-xdg.sh
+	zh960-bootmode
+	zh960-gps
+	zh960-gps.initd
+	geoclue-zh960-gps.conf
+	zh960-fm
+	zh960-fm.initd
+	zh960-fm-ui
+	eco.zh960.FmRadio.desktop
+	zh960-gps-ui
+	eco.zh960.Gps.desktop
 "
 
 build() {
@@ -65,6 +78,7 @@ package() {
 	devicepkg_package $startdir $pkgname
 	install -Dm755 "$srcdir"/10-zh960-usb.start "$pkgdir"/etc/local.d/10-zh960-usb.start
 	install -Dm755 "$srcdir"/20-zh960-pstore.start "$pkgdir"/etc/local.d/20-zh960-pstore.start
+	install -Dm755 "$srcdir"/25-zh960-touch.start "$pkgdir"/etc/local.d/25-zh960-touch.start
 	install -Dm755 "$srcdir"/30-zh960-cpufreq.start "$pkgdir"/etc/local.d/30-zh960-cpufreq.start
 	install -Dm644 "$srcdir"/90-zh960-sysctl.conf "$pkgdir"/etc/sysctl.d/90-zh960.conf
 	install -Dm644 "$srcdir"/90-zh960.dconf "$pkgdir"/etc/dconf/db/local.d/90-zh960
@@ -90,6 +104,17 @@ package() {
 	install -Dm755 "$srcdir"/zh960-lowbatt.initd "$pkgdir"/etc/init.d/zh960-lowbatt
 	install -Dm644 "$srcdir"/zh960-lowbatt.confd "$pkgdir"/etc/conf.d/zh960-lowbatt
 	install -Dm644 "$srcdir"/upower-zh960.conf "$pkgdir"/etc/UPower/UPower.conf.d/90-zh960.conf
+	# GPS по запросу (файлы движка из стока ставит scripts/zh960_gps_deploy.sh, в пакет они не входят)
+	install -Dm755 "$srcdir"/zh960-gps "$pkgdir"/usr/bin/zh960-gps
+	install -Dm755 "$srcdir"/zh960-gps.initd "$pkgdir"/etc/init.d/zh960-gps
+	install -Dm644 "$srcdir"/geoclue-zh960-gps.conf "$pkgdir"/etc/geoclue/conf.d/90-zh960-gps.conf
+	# FM-радио: служба (общая с Android) и окно управления
+	install -Dm755 "$srcdir"/zh960-fm "$pkgdir"/usr/bin/zh960-fm
+	install -Dm755 "$srcdir"/zh960-fm.initd "$pkgdir"/etc/init.d/zh960-fm
+	install -Dm755 "$srcdir"/zh960-fm-ui "$pkgdir"/usr/bin/zh960-fm-ui
+	install -Dm644 "$srcdir"/eco.zh960.FmRadio.desktop "$pkgdir"/usr/share/applications/eco.zh960.FmRadio.desktop
+	install -Dm755 "$srcdir"/zh960-gps-ui "$pkgdir"/usr/bin/zh960-gps-ui
+	install -Dm644 "$srcdir"/eco.zh960.Gps.desktop "$pkgdir"/usr/share/applications/eco.zh960.Gps.desktop
 	# UCM2: порты «Динамик»/«Встроенный микрофон» в PulseAudio (карта mt6582-afe)
 	install -Dm644 "$srcdir"/ucm-mt6582-afe.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/mt6582-afe/mt6582-afe.conf
 	install -Dm644 "$srcdir"/ucm-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/MediaTek/mt6582-afe/HiFi.conf
@@ -97,6 +122,7 @@ package() {
 	install -Dm644 "$srcdir"/nm-wifi-powersave.conf "$pkgdir"/etc/NetworkManager/conf.d/30-zh960-wifi-powersave.conf
 	# проверка/калибровка тача (research/calib/calib.py): результат ~/zh960-calib-*.json
 	install -Dm755 "$srcdir"/zh960-touch-calib "$pkgdir"/usr/bin/zh960-touch-calib
+	install -Dm755 "$srcdir"/zh960-bootmode "$pkgdir"/usr/bin/zh960-bootmode
 	install -Dm644 "$srcdir"/eco.zh960.TouchCalib.desktop "$pkgdir"/usr/share/applications/eco.zh960.TouchCalib.desktop
 	install -Dm644 "$srcdir"/eco.zh960.TouchCalibFine.desktop "$pkgdir"/usr/share/applications/eco.zh960.TouchCalibFine.desktop
 	# сессия Phosh без лишних демонов + заглушки автозапуска (см. комментарии в файлах)
@@ -108,7 +134,7 @@ package() {
 		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/bin/true\nHidden=true\n' "$name" \
 			> "$pkgdir"/usr/share/gnome/autostart/"$name".desktop
 	done
-	# сон (s2idle) не проверен на этом ядре: убрать «Приостановить» из меню, пока не отлажен
+	# сон s2idle разрешён (пробуждение — модуль zh960-sleep)
 	install -Dm644 "$srcdir"/elogind-sleep.conf "$pkgdir"/etc/elogind/sleep.conf.d/90-zh960.conf
 	# wireless-regdb из Alpine кладёт базу в /lib/firmware (ядро ищет там), а mkinitfs postmarketOS
 	# (хук 10-wireless-regdb.files) — в /usr/lib/firmware; без ссылок триггер mkinitfs падает при каждом apk add
@@ -119,8 +145,6 @@ package() {
 
 udev() {
 	install_if="$pkgname=$pkgver-r$pkgrel udev"
-	install -Dm644 "$srcdir"/90-zh960-touch.rules \
-		"$subpkgdir"/usr/lib/udev/rules.d/90-zh960-touch.rules
 	install -Dm644 "$srcdir"/60-zh960-accel.rules \
 		"$subpkgdir"/usr/lib/udev/rules.d/60-zh960-accel.rules
 }

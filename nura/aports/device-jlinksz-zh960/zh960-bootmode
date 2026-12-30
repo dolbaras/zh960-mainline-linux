@@ -1,0 +1,25 @@
+#!/bin/sh
+# Выбор следующей загрузки ZH960 (флаги читает initramfs, см. docs/RECOVERY.md).
+#   zh960-bootmode recovery            — один раз войти в recovery и перезагрузиться
+#   zh960-bootmode android [pe|los]    — один раз загрузить Android (по умолчанию los) и перезагрузиться
+#   zh960-bootmode default nura|pe|los — вариант по умолчанию (постоянно); перезагрузки нет
+#   zh960-bootmode debug on|off       — журналы Android (logcat/kmsg) на /data/linux при следующей загрузке Android
+D=/data/linux
+case "$1" in
+	recovery) touch $D/recovery_mode; sync; echo "перезагрузка в recovery"; reboot ;;
+	android)
+		F=${2:-los}
+		case "$F" in pe) rm -f $D/android_flavor ;; los) echo los > $D/android_flavor ;; *) echo "pe|los"; exit 2 ;; esac
+		rm -f $D/android_failed; touch $D/android_mode; sync; echo "перезагрузка в Android ($F)"; reboot ;;
+	default)
+		case "$2" in
+			nura) rm -f $D/boot_default ;;
+			pe|los) echo "$2" > $D/boot_default; rm -f $D/android_failed ;;
+			*) echo "nura|pe|los"; exit 2 ;;
+		esac
+		sync; echo "по умолчанию: ${2}" ;;
+	debug)
+		case "$2" in on) touch $D/android_debug ;; off) rm -f $D/android_debug ;; *) exit 2 ;; esac
+		sync; echo "debug $2" ;;
+	*) sed -n 2,7p "$0"; exit 2 ;;
+esac

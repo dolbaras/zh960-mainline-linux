@@ -76,6 +76,8 @@ dconf update 2>/dev/null || true
 # Новые пакеты из Alpine: apk add --repositories-file /root/alpine-repos ПАКЕТ
 [ -f /root/nura-mirror2/armv7/APKINDEX.tar.gz ] && echo /root/nura-mirror2 > /etc/apk/repositories
 [ -f /root/alpine-repos ] || printf 'https://cdn.alpinelinux.org/v3.25/main\nhttps://cdn.alpinelinux.org/v3.25/community\n' > /root/alpine-repos
+# exFAT (SD-карты и флешки больше 32 ГБ): модуль ядра в дереве модулей, mkfs/fsck — из Alpine
+apk info -e exfatprogs >/dev/null 2>&1 || apk add --repositories-file /root/alpine-repos exfatprogs || say "ВНИМАНИЕ: exfatprogs не поставлен"
 # ВНИМАНИЕ: tinydm/autologin должны быть в /etc/apk/world явно — раньше их тянул только postmarketos-ui-sway,
 # и «apk del postmarketos-ui-sway» снёс бы автозапуск Phosh (случай 2026-12-09)
 for p in tinydm tinydm-openrc autologin postmarketos-base-ui-tinydm postmarketos-base-ui-tinydm-openrc; do

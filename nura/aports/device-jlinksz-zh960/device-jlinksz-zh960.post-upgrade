@@ -27,4 +27,11 @@ fi
 
 # предел заряда батареи для 24/7 (значение — /etc/conf.d/zh960-charge)
 rc-update add zh960-charge default >/dev/null 2>&1; rc-update add zh960-lowbatt default >/dev/null 2>&1; rc-update -u >/dev/null 2>&1  # -u: пересчитать кэш зависимостей (иначе новая служба не стартует до следующего пересчёта)
+# GPS и FM: службы только слушают сокет, движок запускается по запросу
+rc-update add zh960-gps default >/dev/null 2>&1; rc-update add zh960-fm default >/dev/null 2>&1; rc-update -u >/dev/null 2>&1
+# BLE-поиск (Home Assistant) делит антенну с Wi-Fi: со стандартными настройками BlueZ приём по Wi-Fi падал до ~15 КБ/с,
+# с окном 30 мс из 200 — ~1 МБ/с, а объявлений датчиков принимается столько же (замер 2026-12-30)
+if [ -f /etc/bluetooth/main.conf ]; then
+	sed -i -e 's|^#ScanIntervalDiscovery=.*|ScanIntervalDiscovery=320|' -e 's|^#ScanWindowDiscovery=.*|ScanWindowDiscovery=48|' /etc/bluetooth/main.conf
+fi
 exit 0

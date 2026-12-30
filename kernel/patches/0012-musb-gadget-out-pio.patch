@@ -1,0 +1,16 @@
+diff --git a/drivers/usb/musb/musb_gadget.c b/drivers/usb/musb/musb_gadget.c
+index 016d3f3fc..40af2064e 100644
+--- a/drivers/usb/musb/musb_gadget.c
++++ b/drivers/usb/musb/musb_gadget.c
+@@ -1052,7 +1052,10 @@ static int musb_gadget_enable(struct usb_ep *ep,
+ 	/* NOTE:  all the I/O code _should_ work fine without DMA, in case
+ 	 * for some reason you run out of channels here.
+ 	 */
+-	if (is_dma_capable() && musb->dma_controller) {
++	/* ZH960: приём (OUT) через DMA Inventra теряет пакет, пришедший до постановки запроса
++	 * (adbd читает заголовок и payload отдельными запросами) — для OUT работаем по PIO. */
++	if (is_dma_capable() && musb->dma_controller &&
++	    (desc->bEndpointAddress & USB_DIR_IN)) {
+ 		struct dma_controller	*c = musb->dma_controller;
+ 
+ 		musb_ep->dma = c->channel_alloc(c, hw_ep,

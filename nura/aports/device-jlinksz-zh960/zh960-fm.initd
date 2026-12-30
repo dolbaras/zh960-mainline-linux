@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+# FM-радио: демон слушает 127.0.0.1:10111, приёмник включается по команде приложения
+description="ZH960 FM-радио"
+supervisor=supervise-daemon
+command=/usr/bin/zh960-fm
+output_log=/var/log/zh960-fm.log
+error_log=/var/log/zh960-fm.log
+respawn_delay=10
+respawn_max=5
+
+depend() {
+	after zh960-connsys
+}

@@ -1,0 +1,268 @@
+# ZH960: инициализация после Android init. Модули ядра и launcher CONSYS поднимает initramfs (см. docs/ANDROID9.md).
+on early-init
+    setprop service.adb.tcp.port 5555
+    # Mali-400 (lima): OpenGL ES 2.0 (иначе reqGlEsVersion=0x0 у PackageManager)
+    setprop ro.opengles.version 131072
+    # hwui: eglSetDamageRegion в Mesa lima даёт EGL_BAD_ACCESS -> SystemUI падает в цикле (LOS16); без частичных обновлений стабильно
+    setprop debug.hwui.use_partial_updates false
+    # Mali-400 (lima): Skia GL вдвое быстрее старого конвейера OpenGL (замер Zh960Bench, 2026-12-22: медиана кадра 7 мс против 14 мс,
+    # пропущенных кадров 3,5 % против 24 %). Откат: setprop persist.zh960.hwui opengl и перезагрузка.
+    setprop debug.hwui.renderer skiagl
+    setprop debug.hwui.use_buffer_age false
+    mount debugfs debugfs /sys/kernel/debug
+    chmod 0666 /sys/kernel/debug/sync/sw_sync
+    chmod 0755 /sys/kernel/debug
+
+on init
+    # binder в ядре 7.4 — только Rust, устройства живут в binderfs (не в /dev напрямую)
+    mkdir /dev/binderfs 0755 root root
+    mount binder binder /dev/binderfs stats=global
+    chmod 0666 /dev/binderfs/binder
+    chmod 0666 /dev/binderfs/hwbinder
+    chmod 0666 /dev/binderfs/vndbinder
+    symlink /dev/binderfs/binder /dev/binder
+    symlink /dev/binderfs/hwbinder /dev/hwbinder
+    symlink /dev/binderfs/vndbinder /dev/vndbinder
+    # привязка свойств и каталогов под нашу плату
+    mkdir /data/vendor 0771 root system
+
+on init
+    # USB-gadget через configfs: adb по FunctionFS (контроллер musb, функции-модули подгружает initramfs)
+    mount configfs none /config nodev noexec nosuid
+    mkdir /config/usb_gadget/g1 0770 shell shell
+    write /config/usb_gadget/g1/idVendor 0x18d1
+    write /config/usb_gadget/g1/idProduct 0x4ee7
+    mkdir /config/usb_gadget/g1/strings/0x409 0770 shell shell
+    write /config/usb_gadget/g1/strings/0x409/serialnumber 0123456789ABCDEF
+    write /config/usb_gadget/g1/strings/0x409/manufacturer "Jlinksz"
+    write /config/usb_gadget/g1/strings/0x409/product "ZH960"
+    mkdir /config/usb_gadget/g1/functions/ffs.adb
+    # сеть по USB (ECM): тот же MAC, что у g_ether в Nura, чтобы ПК узнал интерфейс usb0; adb по TCP — запасной путь
+    mkdir /config/usb_gadget/g1/functions/ecm.usb0
+    write /config/usb_gadget/g1/functions/ecm.usb0/host_addr 02:5a:48:96:00:01
+    write /config/usb_gadget/g1/functions/ecm.usb0/dev_addr 02:5a:48:96:00:02
+    mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770 shell shell
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 500
+    # порядок функций как в проверенном опыте под Nura: сначала ffs.adb, затем ecm
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    symlink /config/usb_gadget/g1/functions/ecm.usb0 /config/usb_gadget/g1/configs/b.1/f9
+    exec - root root -- /system/bin/ifconfig usb0 10.55.0.2 netmask 255.255.255.0 up
+
+on fs
+    mkdir /dev/usb-ffs 0770 shell system
+    mkdir /dev/usb-ffs/adb 0770 shell system
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=1000,rmode=0770,fmode=0660
+    mount_all /vendor/etc/fstab.zh960
+    # если mount_all не выставил состояние шифрования, zygote-start не сработает (zh960 без шифрования)
+    setprop ro.crypto.state unencrypted
+    trigger nonencrypted
+
+on post-fs-data
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+    mkdir /data/misc/wifi 0770 wifi wifi
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    mkdir /data/misc/dhcp 0770 dhcp dhcp
+    mkdir /data/vendor/bluetooth 0770 bluetooth bluetooth
+    # zram-своп рано (до запуска приложений), а не после boot_completed: на 1 ГБ без него lmkd убивает фон уже при загрузке (опыт gta4l)
+    # (fs_mgr swapon_all не сработал: процентный zramsize не применился, узла /dev/block/zram0 ещё нет) — настраиваем напрямую, 470 МБ
+    write /sys/block/zram0/comp_algorithm lz4
+    write /sys/block/zram0/disksize 492830720
+    wait /dev/block/zram0 10
+    exec - root root -- /system/bin/mkswap /dev/block/zram0
+    exec - root root -- /system/bin/swapon /dev/block/zram0
+    write /proc/sys/vm/swappiness 100
+    write /proc/sys/vm/page-cluster 0
+
+on boot
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller musb-hdrc.1.auto
+    setprop sys.usb.config adb
+    # CONSYS: прошивка/NVRAM читаются из Android-путей (/system/etc/firmware, /vendor/firmware);
+    # узлы /dev создаёт сам сервис (в Android 9 нет встроенной команды mknod; chrdev драйверов без класса — uevent нет)
+    write /sys/module/firmware_class/parameters/path /vendor/firmware
+    start zh960_consys
+    start zh960_consys_wifi
+    # зарядка: тот же предел, что в Linux (/etc/conf.d/zh960-charge, по умолчанию 80 %); изменить: setprop persist.zh960.charge_limit 100
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_charge.sh
+    # до загрузки системы не спим; потом блокировку снимает zh960_sleep.sh, если есть чем будить
+    write /sys/power/wake_lock zh960_nosuspend
+    # подсветка
+    chown system system /sys/class/backlight/lcd-backlight/brightness
+    chmod 0664 /sys/class/backlight/lcd-backlight/brightness
+    # отзывчивость: минимум частоты 747 МГц (на 598 МГц интерфейс заметно «подтормаживает»), опрос ondemand чаще, ожидание I/O считается загрузкой
+    write /sys/devices/system/cpu/cpufreq/ondemand/io_is_busy 1
+    write /sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor 1
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 747500
+    # калибровка тача (матрица в нормированных координатах, десятитысячные; тот же результат прогона 83 точек, что и в Nura);
+    # общий с Linux набор — файл /data/linux/touch_calib (пишется после калибровки из приложения)
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_touchcal.sh
+    # cpufreq: ondemand с порогом 40 % (как в Nura): отзывчивее интерфейс при тех же частотах
+    write /sys/devices/system/cpu/cpufreq/ondemand/up_threshold 40
+
+# приложение «Калибровка тача» (com.zh960.touchcal, uid system) применяет матрицу через это свойство
+# приложение сохранило калибровку — записать и в общий с Linux файл
+on property:persist.zh960.touchcal=*
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_touchcal.sh
+
+on property:sys.zh960.touchcal.apply=*
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_touchcal.sh apply
+
+service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
+    -O/data/vendor/wifi/wpa/sockets -puse_p2p_group_interface=1 -g@android:wpa_wlan0
+    interface android.hardware.wifi.supplicant@1.0::ISupplicant default
+    interface android.hardware.wifi.supplicant@1.1::ISupplicant default
+    class main
+    socket wpa_wlan0 dgram 660 wifi wifi
+    disabled
+    oneshot
+
+# Защита загрузки (initramfs/init.c): сообщаем Linux-стороне, что Android загрузился
+on property:sys.boot_completed=1
+    write /hostdata/linux/android_ok 1
+    start zh960_alive
+
+service zh960_alive /system/bin/sh /vendor/bin/zh960_alive.sh
+    user root
+    group root
+    disabled
+
+# --- Отладка первого запуска: журналы на /data Linux (видны из Nura после возврата) ---
+# Журналы пишутся на eMMC только при наличии флага /data/linux/android_debug (создаётся из Nura/recovery: touch); по умолчанию выключено
+on init
+    start zh960_klog
+    start zh960_usbtrace
+
+on boot
+    start zh960_logcat
+
+service zh960_klog /system/bin/sh -c "[ -e /hostdata/linux/android_debug ] || exit 0; exec /system/bin/cat /proc/kmsg > /hostdata/linux/android_kmsg.txt"
+    user root
+    group root system
+    oneshot
+    disabled
+
+service zh960_logcat /system/bin/sh -c "[ -e /hostdata/linux/android_debug ] || exit 0; exec /system/bin/logcat -b all -v threadtime -f /hostdata/linux/android_logcat.txt -r 16384 -n 8"
+    user root
+    group root system log
+    oneshot
+    disabled
+
+service zh960_usbtrace /system/bin/sh -c "[ -e /hostdata/linux/android_debug ] || exit 0; echo 1 > /sys/kernel/debug/tracing/events/musb/enable; exec /system/bin/head -c 6000000 /sys/kernel/debug/tracing/trace_pipe > /hostdata/linux/android_musb.txt"
+    user root
+    group root
+    oneshot
+    disabled
+
+# сетевой интерфейс гаджета должен быть UP к моменту подключения хостом (иначе ECM сообщает хосту «нет линка»)
+on property:sys.usb.state=adb
+    start zh960_usbnet
+
+# netd сбрасывает адреса интерфейсов — поэтому держим адрес usb0 циклом (только для отладки по USB-сети)
+# (ответы устройства на 10.55.0.0/24 идут по таблице main: интерфейс не зарегистрирован в netd, иначе ответов нет)
+service zh960_usbnet /system/bin/sh -c "while true; do /system/bin/ifconfig usb0 10.55.0.2 netmask 255.255.255.0 up; /system/bin/ip rule | /system/bin/grep -q 10.55.0.0 || /system/bin/ip rule add pref 99 to 10.55.0.0/24 lookup main; sleep 5; done"
+    user root
+    group root
+    oneshot
+    disabled
+
+# резидентный launcher: качает патч прошивки и ведёт рукопожатие WMT (модули ядра грузит initramfs)
+service zh960_consys /system/bin/sh -c "mknod -m 0660 /dev/stpwmt c 190 0; mknod -m 0660 /dev/stpbt c 192 0; mknod -m 0660 /dev/wmtWifi c 155 0; chown bluetooth.bluetooth /dev/stpbt /dev/stpwmt; chown wifi.wifi /dev/wmtWifi; exec /vendor/bin/mtk_stp_launcher -m 3 -p /system/etc/firmware/"
+    user root
+    group root
+    disabled
+
+# PSM чипа на время подъёма выключен (сон внутри func-on вешает стек STP), затем Wi-Fi: wlan0
+service zh960_consys_wifi /system/bin/sh -c "sleep 4; echo '0 0' > /proc/driver/wmt_dbg; insmod /hostdata/linux/nura/lib/modules/*/extra/wlan_gen2.ko; echo 1 > /dev/wmtWifi"
+    user root
+    group root
+    oneshot
+    disabled
+
+# камера (V4L2, kernel/files/wip/zh960-camera.c): модули лежат в rootfs Linux (/hostdata/linux/nura); провайдер external подхватит /dev/video* сам (inotify)
+service zh960_camera_mods /system/bin/sh -c "M=/hostdata/linux/nura/lib/modules/*; for f in kernel/drivers/media/mc/mc kernel/drivers/media/v4l2-core/videodev kernel/drivers/media/common/videobuf2/videobuf2-common kernel/drivers/media/common/videobuf2/videobuf2-memops kernel/drivers/media/common/videobuf2/videobuf2-v4l2 kernel/drivers/media/common/videobuf2/videobuf2-vmalloc extra/zh960-camera; do insmod $$M/$$f.ko; done"
+    user root
+    group root
+    oneshot
+    disabled
+
+# отладка камеры без root: echo 1 > /data/local/tmp/camtest; setprop ctl.start zh960_camtest (1 — цветные полосы вместо кадра сенсора)
+service zh960_camtest /system/bin/sh -c "cat /data/local/tmp/camtest > /sys/module/zh960_camera/parameters/testpattern"
+    user root
+    group root
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start zh960_camera_mods
+
+# CPU 1300 МГц (сток этого планшета, VPROC 1,25 В, датчик и троттлинг в zh960-cpufreq) — только после загрузки,
+# чтобы сбой на высокой частоте не стал циклом перезагрузок. Отключить: setprop persist.zh960.maxkhz 1040000 и перезагрузка
+on property:sys.boot_completed=1
+    write /sys/module/zh960_cpufreq/parameters/max_khz ${persist.zh960.maxkhz:-1300000}
+
+# Первая загрузка свежих данных: быстрые анимации, без мастера настройки (устройство собственное, пароля нет)
+on property:sys.boot_completed=1
+    exec - root root -- /system/bin/sh -c "[ -e /data/vendor/zh960_first_done ] && exit 0; /system/bin/settings put global window_animation_scale 0.5; /system/bin/settings put global transition_animation_scale 0.5; /system/bin/settings put global animator_duration_scale 0.5; /system/bin/settings put global device_provisioned 1; /system/bin/settings put secure user_setup_complete 1; /system/bin/settings put system screen_off_timeout 600000; touch /data/vendor/zh960_first_done"
+
+on property:persist.zh960.hwui=opengl
+    setprop debug.hwui.renderer opengl
+
+on property:persist.zh960.charge_limit=*
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_charge.sh
+
+# SD-карта и USB-накопители с exFAT: модуль из rootfs Nura (FUSE для них уже загружен initramfs)
+on post-fs-data
+    exec - root root -- /system/bin/sh -c "insmod /hostdata/linux/nura/lib/modules/*/extra/exfat.ko"
+
+# Сон: модуль пробуждения грузится до system_server — AlarmManager при старте берёт будильник RTC (CLOCK_*_ALARM)
+on post-fs-data
+    exec - root root -- /system/bin/sh -c "insmod /hostdata/linux/nura/lib/modules/*/kernel/drivers/soc/mediatek/zh960-sleep.ko"
+
+on property:sys.boot_completed=1
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_sleep.sh
+
+on property:persist.zh960.sleep=*
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_sleep.sh
+
+on property:persist.zh960.sleep_on_charger=*
+    exec - root root -- /system/bin/sh /vendor/bin/zh960_sleep.sh
+
+# Службы из rootfs Nura, общие с Linux (scripts: zh960_nura.sh <модуль> <демон>):
+# GPS — движок включается, только пока приложение запрашивает координаты; FM — приёмник для приложения «FM-радио»
+service zh960_gps /system/bin/sh /vendor/bin/zh960_nura.sh mtk_stp_gps_soc zh960-gps
+    class late_start
+    user root
+    group root
+    disabled
+    seclabel u:r:su:s0
+
+service zh960_fm /system/bin/sh /vendor/bin/zh960_nura.sh mtk_fm_drv zh960-fm wait
+    class late_start
+    user root
+    group root
+    disabled
+    seclabel u:r:su:s0
+
+# параметры rild задаются здесь: в значении есть пробел
+on early-init
+    setprop rild.libpath /vendor/lib/libreference-ril.so
+    setprop vendor.rild.libpath /vendor/lib/libreference-ril.so
+    setprop rild.libargs "-d /dev/wwan0at0"
+    setprop vendor.rild.libargs "-d /dev/wwan0at0"
+
+# модем: та же служба zh960-modem, что в Linux (прошивка, NVRAM и ccci_fsd — из rootfs Nura);
+# rild (reference-ril) ждёт появления /dev/wwan0at0 сам
+service zh960_modem /system/bin/sh /vendor/bin/zh960_nura.sh zh960_ccci zh960-modem wait
+    class late_start
+    user root
+    group root
+    disabled
+    seclabel u:r:su:s0
+
+on property:sys.boot_completed=1
+    start zh960_gps
+    start zh960_fm
+    start zh960_modem

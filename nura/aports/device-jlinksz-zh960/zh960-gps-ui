@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Окно GPS ZH960: координаты и уровни сигнала спутников (NMEA от службы zh960-gps, 127.0.0.1:10110).
+
+Пока окно открыто, служба держит движок включённым.
+"""
+import socket
+import time
+
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import GLib, Gtk  # noqa: E402
+
+SYSTEMS = {'GP': 'GPS', 'GL': 'ГЛОНАСС', 'GA': 'Galileo', 'GB': 'BeiDou', 'BD': 'BeiDou'}
+
+
+def coord(value, hemi):
+    """ddmm.mmmm → градусы со знаком."""
+    v = float(value)
+    deg = int(v // 100)
+    r = deg + (v - deg * 100) / 60
+    return -r if hemi in ('S', 'W') else r
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='GPS')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18)
+        self.fix = Gtk.Label(label='Подключаюсь к службе…', justify=Gtk.Justification.CENTER, wrap=True,
+                             selectable=True)
+        self.sats = Gtk.Label(xalign=0)
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.add(self.sats)
+        box.pack_start(self.fix, False, False, 0)
+        box.pack_start(scroll, True, True, 0)
+        self.add(box)
+        self.sock = None
+        self.buf = b''
+        self.view = {}          # (система, номер) -> (высота, азимут, сигнал, время)
+        self.pos = None
+        self.used = 0
+        self.started = time.monotonic()
+        self.connect_service()
+        GLib.timeout_add_seconds(1, self.refresh)
+
+    def connect_service(self):
+        try:
+            self.sock = socket.create_connection(('127.0.0.1', 10110), timeout=2)
+        except OSError:
+            self.sock = None
+            return
+        self.sock.setblocking(False)
+        GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_DEFAULT, GLib.IOCondition.IN | GLib.IOCondition.HUP,
+                          self.read)
+
+    def read(self, *_):
+        try:
+            data = self.sock.recv(4096)
+        except BlockingIOError:
+            return True
+        except OSError:
+            data = b''
+        if not data:
+            self.sock.close()
+            self.sock = None
+            return False
+        *lines, self.buf = (self.buf + data)[-8192:].split(b'\n')
+        for line in lines:
+            try:
+                self.parse(line.decode('ascii').strip().split('*')[0].split(','))
+            except (ValueError, IndexError, UnicodeDecodeError):
+                pass
+        return True
+
+    def parse(self, f):
+        if not f[0].startswith('$') or len(f[0]) != 6:
+            return
+        talker, kind = f[0][1:3], f[0][3:]
+        if kind == 'GSV':
+            for i in range(4, len(f) - 3, 4):
+                if f[i]:
+                    self.view[talker, int(f[i])] = (f[i + 1], f[i + 2], int(f[i + 3] or 0), time.monotonic())
+        elif kind == 'GGA':
+            self.used = int(f[7] or 0)
+            if f[6] not in ('', '0') and f[2] and f[4]:
+                self.pos = (coord(f[2], f[3]), coord(f[4], f[5]), f[9], time.monotonic())
+            else:
+                self.pos = None
+
+    def refresh(self):
+        now = time.monotonic()
+        if self.sock is None:
+            self.fix.set_text('Служба GPS не отвечает (zh960-gps)')
+            self.connect_service()
+            return True
+        self.view = {k: v for k, v in self.view.items() if now - v[3] < 5}
+        if self.pos and now - self.pos[3] < 5:
+            text = '%.6f, %.6f\nвысота %s м, спутников в решении: %d' % (*self.pos[:3], self.used)
+        else:
+            text = 'Ищу спутники… %d с\nНужен вид на небо; первый раз это несколько минут' % (now - self.started)
+        self.fix.set_text(text)
+        rows = sorted(self.view.items(), key=lambda kv: -kv[1][2])
+        self.sats.set_text('Видно спутников: %d\n\n' % len(rows) + '\n'.join(
+            '%s %d: сигнал %s, высота %s°, азимут %s°' % (SYSTEMS.get(k[0], k[0]), k[1], v[2] or '—', v[0] or '—',
+                                                          v[1] or '—') for k, v in rows))
+        return True
+
+
+win = Window()
+win.connect('destroy', Gtk.main_quit)
+win.show_all()
+Gtk.main()

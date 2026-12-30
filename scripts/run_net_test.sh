@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Прошить test_boot.img в recovery, перезагрузить планшет, дождаться USB-сети (usb0 гаджета, DHCP от планшета)
 # и выполнить на планшете команды из аргументов через telnet (10.55.0.2). Планшет остаётся в Linux до окончания HOLD_SECONDS.
 cd "$(dirname "$0")/.."

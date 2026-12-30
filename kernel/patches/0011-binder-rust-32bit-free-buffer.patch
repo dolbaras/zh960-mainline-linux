@@ -1,0 +1,13 @@
+diff --git a/drivers/android/binder/thread.rs b/drivers/android/binder/thread.rs
+index 4ce6fc533..a6a4ff538 100644
+--- a/drivers/android/binder/thread.rs
++++ b/drivers/android/binder/thread.rs
+@@ -1530,7 +1530,7 @@ fn write(self: &Arc<Self>, req: &mut BinderWriteRead) -> Result {
+                     self.transaction(cmd, &mut reader)?;
+                 }
+                 BC_FREE_BUFFER => {
+-                    let buffer = self.process.buffer_get(reader.read()?);
++                    let buffer = self.process.buffer_get(reader.read::<u64>()? as usize);
+                     if let Some(buffer) = buffer {
+                         if buffer.looper_need_return_on_free() {
+                             self.inner.lock().looper_need_return = true;

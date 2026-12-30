@@ -44,9 +44,11 @@
 #define AUDIO_TOP_CON0		0x000
 #define AFE_DAC_CON0		0x010
 #define AFE_DAC_CON1		0x014
+#define AFE_I2S_CON		0x018
 #define AFE_CONN1		0x024
 #define AFE_CONN2		0x028
 #define AFE_CONN3		0x02c
+#define AFE_CONN4		0x030
 #define AFE_I2S_CON1		0x034
 #define AFE_I2S_CON2		0x038
 #define AFE_DL1_BASE		0x040
@@ -62,6 +64,13 @@
 #define AFE_ADDA_UL_DL_CON0	0x124
 #define AFE_ADDA_NEWIF_CFG0	0x138
 #define AFE_ADDA_NEWIF_CFG1	0x13c
+#define AFE_GAIN2_CON0		0x428
+#define AFE_GAIN2_CON1		0x42c
+#define AFE_GAIN2_CON2		0x430
+#define AFE_GAIN2_CON3		0x434
+#define AFE_GAIN2_CONN		0x438
+#define AFE_GAIN2_CONN2		0x440
+#define AFE_ASRC_BASE		0x500	/* CON0..CON11: 0x500+4n; CON13..CON21: 0x550+4(n-13) */
 #define AFE_IRQ_MCU_CON		0x3a0
 #define AFE_IRQ_STATUS		0x3a4
 #define AFE_IRQ_CLR		0x3a8
@@ -172,6 +181,8 @@ struct mt6582_afe {
 	bool analog_on;		/* DL-аналог */
 	bool ul_on;		/* UL-аналог */
 	bool spk_on;		/* ручка «Speaker Amp» */
+	bool fm_on;		/* маршрут FM: I2S из CONSYS -> ASRC -> GAIN2 -> DL SRC2 -> ЦАП */
+	u32 fm_vol;		/* GAIN2_CON1: 0x80000 = 0 дБ */
 	bool amp_on;
 	bool hp;		/* наушники вставлены (ACCDET) — усилитель динамика выключен */
 	int hp_raw;		/* STATE_RG ACCDET: биты 7:6 (3 = нет джека) */
@@ -417,7 +428,7 @@ static int afe_open(struct snd_pcm_substream *ss)
 static void afe_common_off(struct mt6582_afe *a)
 {
 	/* ADDA и ABB выключаются, только когда оба направления остановлены */
-	if (!(afe_rd(a, AFE_DAC_CON0) & (DAC_DL1_ON | DAC_VUL_ON))) {
+	if (!a->fm_on && !(afe_rd(a, AFE_DAC_CON0) & (DAC_DL1_ON | DAC_VUL_ON))) {
 		afe_wr(a, AFE_DAC_CON0, 0);
 		afe_upd(a, AFE_ADDA_UL_DL_CON0, BIT(0), 0);
 	}
@@ -439,9 +450,10 @@ static int afe_close(struct snd_pcm_substream *ss)
 		a->play = NULL;
 		afe_upd(a, AFE_DAC_CON0, DAC_DL1_ON | DAC_DL1_RETM, 0);
 		afe_upd(a, AFE_IRQ_MCU_CON, IRQ1_ON, 0);
-		if (a->amp_on)
+		if (a->amp_on && !a->fm_on)
 			spk_amp(a, false);
-		analog_down(a);
+		if (!a->fm_on)
+			analog_down(a);
 	}
 	afe_common_off(a);
 	if (--a->users == 0) {
@@ -549,19 +561,22 @@ static int afe_trigger_play(struct mt6582_afe *a, bool on)
 		if (a->spk_on)
 			spk_amp(a, true);
 	} else {
-		spk_amp(a, false);
+		if (!a->fm_on)
+			spk_amp(a, false);
 		afe_upd(a, AFE_DAC_CON0, DAC_DL1_ON | DAC_DL1_RETM, 0);
 		afe_upd(a, AFE_IRQ_MCU_CON, IRQ1_ON, 0);
 		afe_wr(a, AFE_IRQ_CLR, BIT(0));
-		afe_upd(a, AFE_ADDA_DL_SRC2_CON0, BIT(0), 0);
-		afe_upd(a, AFE_I2S_CON1, BIT(0), 0);
 		afe_wr(a, AFE_MEMIF_MAXLEN, MAXLEN_IDLE);
-		pm_upd(a, ABB_AFE_CON0, BIT(0), 0);
-		pm_wr(a, ABB_AFE_CON10, 0x0000);
-		if (!a->ul_on)
-			pm_upd(a, ABB_AFE_CON11, 0x0303, 0);
-		pm_wr(a, ABB_AFE_CON3, 0x0000);
-		pm_wr(a, ABB_AFE_CON4, 0x0000);
+		if (!a->fm_on) {	/* FM держит DL SRC2/ЦАП сам */
+			afe_upd(a, AFE_ADDA_DL_SRC2_CON0, BIT(0), 0);
+			afe_upd(a, AFE_I2S_CON1, BIT(0), 0);
+			pm_upd(a, ABB_AFE_CON0, BIT(0), 0);
+			pm_wr(a, ABB_AFE_CON10, 0x0000);
+			if (!a->ul_on)
+				pm_upd(a, ABB_AFE_CON11, 0x0303, 0);
+			pm_wr(a, ABB_AFE_CON3, 0x0000);
+			pm_wr(a, ABB_AFE_CON4, 0x0000);
+		}
 		afe_common_off(a);
 	}
 	return 0;
@@ -756,6 +771,154 @@ static int mic_src_put(struct snd_kcontrol *k, struct snd_ctl_elem_value *v)
 	return changed;
 }
 
+
+/*
+ * FM: цифровой звук приёмника (CONSYS) приходит в AFE по I2S, ASRC приводит его к 44,1 кГц, GAIN2 и тот же DL SRC2/ЦАП, что у воспроизведения,
+ * без памяти DL1. Значения регистров сняты со стокового Android (research/android-live/audio_fm_on.txt, FM включён).
+ */
+static const struct { u16 off; u32 val; } fm_asrc[] = {
+	{ 0x504, 0xcb2 }, { 0x508, 0x400000 }, { 0x50c, 0x400000 }, { 0x510, 0xcb2 }, { 0x518, 0x10800 }, { 0x51c, 0x659 },
+	{ 0x528, 0xc88316 }, { 0x52c, 0x6 }, { 0x550, 0x11 }, { 0x554, 0xdc8000 }, { 0x558, 0xa00000 }, { 0x55c, 0x75987 },
+	{ 0x560, 0x1fbd }, { 0x564, 0x1964 }, { 0x568, 0xa00000 }, { 0x56c, 0x1b00 }, { 0x570, 0x1800 },
+};
+
+static void fm_route(struct mt6582_afe *a, bool on)
+{
+	const struct afe_rate *r = afe_rate_of(44100);
+	u32 src2 = (r->newif << 28) | (0x03 << 24) | (0x03 << 11) | BIT(1);
+	int i;
+
+	if (on) {
+		analog_up(a, r);
+		afe_upd(a, AFE_DAC_CON1, 0xf0f, r->afe | (r->afe << 8));	/* как в стоке: 0x909 (DL1 + режим I2S) */
+		afe_wr(a, AFE_I2S_CON2, 0x08000000);
+		afe_wr(a, AFE_I2S_CON1, (r->afe << 8) | BIT(3));
+		afe_upd(a, AFE_ADDA_NEWIF_CFG0, 0xffffffff, 0x03f87200 | (afe_rd(a, AFE_ADDA_NEWIF_CFG0) & 1));
+		if (!a->cap)
+			afe_wr(a, AFE_ADDA_NEWIF_CFG1, 0x03117180);
+		afe_wr(a, AFE_ADDA_DL_SRC2_CON1, (u32)dl_gain_tbl[a->vol] << 16);
+		afe_wr(a, AFE_ADDA_DL_SRC2_CON0, src2);
+		if (!a->play) {
+			afe_wr(a, AFE_CONN1, 0);
+			afe_wr(a, AFE_CONN2, 0);
+		}
+		afe_upd(a, AFE_CONN4, 0x40000000, 0);
+		afe_wr(a, AFE_ASRC_BASE, 1);
+		for (i = 0; i < ARRAY_SIZE(fm_asrc); i++)
+			afe_wr(a, fm_asrc[i].off, fm_asrc[i].val);
+		afe_wr(a, AFE_GAIN2_CON1, a->fm_vol);
+		afe_wr(a, AFE_GAIN2_CON2, 0x7c5e5);
+		afe_wr(a, AFE_GAIN2_CON3, 0x83bcd);
+		afe_wr(a, AFE_GAIN2_CONN, 0x810500);
+		afe_wr(a, AFE_GAIN2_CONN2, 0);
+		afe_wr(a, AFE_GAIN2_CON0, 0x4091);
+		afe_wr(a, AFE_I2S_CON, 0x8000000d);
+		afe_upd(a, AFE_I2S_CON1, BIT(0), BIT(0));
+		afe_upd(a, AFE_ADDA_UL_DL_CON0, BIT(0), BIT(0));
+		afe_upd(a, AFE_ADDA_DL_SRC2_CON0, BIT(0), BIT(0));
+		pm_wr(a, ABB_AFE_CON3, 0x02ba);
+		pm_wr(a, ABB_AFE_CON4, 0x0294);
+		pm_upd(a, ABB_AFE_CON11, 0x0303, 0x0303);
+		pm_wr(a, ABB_AFE_CON10, 0x0001);
+		pm_upd(a, ABB_AFE_CON0, BIT(0), BIT(0));
+		afe_upd(a, AFE_DAC_CON0, DAC_AFE_ON | DAC_AFE_ON_RETM, DAC_AFE_ON | DAC_AFE_ON_RETM);
+		if (a->spk_on)
+			spk_amp(a, true);
+	} else {
+		spk_amp(a, false);
+		afe_upd(a, AFE_GAIN2_CON0, BIT(0), 0);
+		afe_wr(a, AFE_GAIN2_CONN, 0);
+		afe_wr(a, AFE_I2S_CON, 0x8000000c);
+		if (!a->play) {
+			afe_upd(a, AFE_ADDA_DL_SRC2_CON0, BIT(0), 0);
+			afe_upd(a, AFE_I2S_CON1, BIT(0), 0);
+			pm_upd(a, ABB_AFE_CON0, BIT(0), 0);
+			pm_wr(a, ABB_AFE_CON10, 0x0000);
+			if (!a->ul_on)
+				pm_upd(a, ABB_AFE_CON11, 0x0303, 0);
+			pm_wr(a, ABB_AFE_CON3, 0x0000);
+			pm_wr(a, ABB_AFE_CON4, 0x0000);
+			analog_down(a);
+		}
+	}
+}
+
+static int fm_sw_get(struct snd_kcontrol *k, struct snd_ctl_elem_value *v)
+{
+	struct mt6582_afe *a = snd_kcontrol_chip(k);
+
+	v->value.integer.value[0] = a->fm_on;
+	return 0;
+}
+
+static int fm_sw_put(struct snd_kcontrol *k, struct snd_ctl_elem_value *v)
+{
+	struct mt6582_afe *a = snd_kcontrol_chip(k);
+	bool on = !!v->value.integer.value[0];
+	int ret = 0;
+
+	mutex_lock(&a->lock);
+	if (on == a->fm_on)
+		goto out;
+	if (on) {
+		ret = clk_prepare_enable(a->clk);
+		if (ret)
+			goto out;
+		if (a->users++ == 0) {
+			afe_wr(a, AUDIO_TOP_CON0, AUDIO_TOP_CON0_ON);
+			WRITE_ONCE(a->hw_on, true);
+		}
+		a->fm_on = true;
+		fm_route(a, true);
+	} else {
+		fm_route(a, false);
+		a->fm_on = false;
+		afe_common_off(a);
+		if (--a->users == 0) {
+			WRITE_ONCE(a->hw_on, false);
+			synchronize_irq(a->irq);
+			afe_wr(a, AUDIO_TOP_CON0, AUDIO_TOP_CON0_OFF);
+		}
+		clk_disable_unprepare(a->clk);
+	}
+	ret = 1;
+out:
+	mutex_unlock(&a->lock);
+	return ret;
+}
+
+static int fm_vol_info(struct snd_kcontrol *k, struct snd_ctl_elem_info *i)
+{
+	i->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
+	i->count = 1;
+	i->value.integer.min = 0;
+	i->value.integer.max = 0x800000;
+	return 0;
+}
+
+static int fm_vol_get(struct snd_kcontrol *k, struct snd_ctl_elem_value *v)
+{
+	struct mt6582_afe *a = snd_kcontrol_chip(k);
+
+	v->value.integer.value[0] = a->fm_vol;
+	return 0;
+}
+
+static int fm_vol_put(struct snd_kcontrol *k, struct snd_ctl_elem_value *v)
+{
+	struct mt6582_afe *a = snd_kcontrol_chip(k);
+	u32 g = clamp_val(v->value.integer.value[0], 0, 0x800000);
+	int changed;
+
+	mutex_lock(&a->lock);
+	changed = g != a->fm_vol;
+	a->fm_vol = g;
+	if (a->fm_on)
+		afe_wr(a, AFE_GAIN2_CON1, g);
+	mutex_unlock(&a->lock);
+	return changed;
+}
+
 static const struct snd_kcontrol_new afe_ctls[] = {
 	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "Master Playback Volume",
 	  .access = SNDRV_CTL_ELEM_ACCESS_READWRITE | SNDRV_CTL_ELEM_ACCESS_TLV_READ,
@@ -769,6 +932,10 @@ static const struct snd_kcontrol_new afe_ctls[] = {
 	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "Mic Capture Volume",
 	  .info = mic_gain_info, .get = ctl_get, .put = mic_gain_put,
 	  .private_value = offsetof(struct mt6582_afe, mic_gain) },
+	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "FM Playback Switch",
+	  .info = snd_ctl_boolean_mono_info, .get = fm_sw_get, .put = fm_sw_put },
+	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "FM Playback Volume",
+	  .info = fm_vol_info, .get = fm_vol_get, .put = fm_vol_put },
 	{ .iface = SNDRV_CTL_ELEM_IFACE_MIXER, .name = "Capture Source",
 	  .info = mic_src_info, .get = ctl_get_enum, .put = mic_src_put,
 	  .private_value = offsetof(struct mt6582_afe, mic_src) },
@@ -781,7 +948,9 @@ static int regs_show(struct seq_file *m, void *unused)
 		AFE_I2S_CON1, AFE_I2S_CON2, AFE_DL1_BASE, AFE_DL1_CUR, AFE_DL1_END, AFE_VUL_BASE, AFE_VUL_CUR, AFE_VUL_END,
 		AFE_ADDA_DL_SRC2_CON0, AFE_ADDA_DL_SRC2_CON1, AFE_ADDA_UL_SRC_CON0, 0x118, AFE_ADDA_TOP_CON0,
 		AFE_ADDA_UL_DL_CON0, AFE_ADDA_NEWIF_CFG0, AFE_ADDA_NEWIF_CFG1, AFE_IRQ_MCU_CON, AFE_IRQ_STATUS,
-		AFE_IRQ_CNT1, AFE_IRQ_CNT2, 0x3b8, 0x3c0, 0x3c4, AFE_MEMIF_MAXLEN };
+		AFE_IRQ_CNT1, AFE_IRQ_CNT2, 0x3b8, 0x3c0, 0x3c4, AFE_MEMIF_MAXLEN,
+		AFE_I2S_CON, AFE_CONN4, AFE_GAIN2_CON0, AFE_GAIN2_CON1, AFE_GAIN2_CON2, AFE_GAIN2_CON3, AFE_GAIN2_CONN,
+		AFE_GAIN2_CONN2, 0x500, 0x504, 0x518, 0x528, 0x550, 0x554, 0x570 };
 	static const u16 pm_regs[] = { PMIC_TOP_CKPDN0, 0x108, 0x10e, AUDTOP_CON0, AUDTOP_CON1, AUDTOP_CON2, AUDTOP_CON3,
 		AUDTOP_CON4, AUDTOP_CON5, AUDTOP_CON6, 0x70e, AUDTOP_CON8, 0x712, ABB_AFE_CON0, ABB_AFE_CON1, 0x4004,
 		ABB_AFE_CON3, ABB_AFE_CON4, 0x400a, 0x4012, ABB_AFE_CON10, ABB_AFE_CON11, 0x4018, 0x401a, 0x401c,
@@ -909,6 +1078,7 @@ static int afe_probe(struct platform_device *pdev)
 	a->card = card;
 	a->gain = GAIN_DEFAULT;
 	a->vol = VOL_DEFAULT;
+	a->fm_vol = 0x80000;
 	a->mic_gain = MIC_GAIN_DEFAULT;
 	a->mic_src = 0;
 	a->spk_on = true;

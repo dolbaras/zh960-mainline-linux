@@ -36,6 +36,12 @@ cp "$P/kernel/files/include/mediatek,mt6582-clk.h" "$K/include/dt-bindings/clock
 if ! grep -q silead_ts_poll_work "$K/drivers/input/touchscreen/silead.c"; then git -C "$K" apply "$P/kernel/patches/0006-silead-polling-mode.patch"; fi
 if ! grep -q silead_edge_fix "$K/drivers/input/touchscreen/silead.c"; then git -C "$K" apply "$P/kernel/patches/0009-silead-edge-stretch.patch"; fi
 if ! grep -q "пустой слот SD" "$K/drivers/mmc/host/mtk-sd.c"; then git -C "$K" apply "$P/kernel/patches/0010-mtk-sd-quiet-empty-slot.patch"; fi
+if grep -q "buffer_get(reader.read()?)" "$K/drivers/android/binder/thread.rs"; then git -C "$K" apply "$P/kernel/patches/0011-binder-rust-32bit-free-buffer.patch"; fi
+if ! grep -q "приём (OUT) через DMA Inventra" "$K/drivers/usb/musb/musb_gadget.c"; then git -C "$K" apply "$P/kernel/patches/0012-musb-gadget-out-pio.patch"; fi
+# 1a5) требования Android 9 к ядру (kernel/android.config; PLAN K.1) — для Nura безвредно
+while IFS= read -r _l; do
+  case "$_l" in CONFIG_*=n) "$K/scripts/config" --file "$K/.config" -d "${_l#CONFIG_}" ;; CONFIG_*=*) _k=${_l#CONFIG_}; "$K/scripts/config" --file "$K/.config" --set-val "${_k%%=*}" "${_k#*=}" ;; esac
+done < "$P/kernel/android.config"
 FWDIR="$HOME/build/zh960/fwdir"; mkdir -p "$FWDIR/silead"; cp "$P/touch-fw/builtin/silead/gsl1680-zh960.fw" "$FWDIR/silead/"  # путь без пробелов
 # прошивка тача вшита в ядро (драйвер пробуется до монтирования rootfs); вариант подбирается копированием другого id*.fw
 "$K/scripts/config" --file "$K/.config" --set-str EXTRA_FIRMWARE "silead/gsl1680-zh960.fw" --set-str EXTRA_FIRMWARE_DIR "$FWDIR"
@@ -87,7 +93,8 @@ config DRM_MT6582_OVL_DEBUG
 KEOF
 "$K/scripts/config" --file "$K/.config" -e DRM_MT6582_OVL_DEBUG
 "$K/scripts/config" --file "$K/.config" -e DRM_MT6582_OVL -e ZRAM -e ZRAM_BACKEND_LZO -e ZRAM_BACKEND_ZSTD -e ZRAM_BACKEND_LZ4 -e CRYPTO_LZ4
-"$K/scripts/config" --file "$K/.config" -e INPUT_KEYBOARD -e KEYBOARD_MT6779 -e USER_NS -e SYN_COOKIES -m SND_MT6582_AFE -m FUSE_FS -m INPUT_UINPUT  # INPUT_UINPUT: синтетический ввод (автотесты UI без руки); FUSE_FS: xdg-document-portal (WebKit/GTK в киоске) монтирует /run/user/UID/doc; USER_NS: bubblewrap (песочница WebKit/Epiphany, xdg-dbus-proxy)
+"$K/scripts/config" --file "$K/.config" -e INPUT_KEYBOARD -e KEYBOARD_MT6779 -e USER_NS -e SYN_COOKIES -m SND_MT6582_AFE -m FUSE_FS -m EXFAT_FS -m INPUT_UINPUT  # INPUT_UINPUT: синтетический ввод (автотесты UI без руки); FUSE_FS: xdg-document-portal (WebKit/GTK в киоске) монтирует /run/user/UID/doc; USER_NS: bubblewrap (песочница WebKit/Epiphany, xdg-dbus-proxy)
+"$K/scripts/config" --file "$K/.config" -m WWAN  # порт AT модема /dev/wwan0at0 (модуль, modem/; в образ не входит)
 
 # диагностика зависаний (2026-12-07): стек на экран до сброса WDT
 "$K/scripts/config" --file "$K/.config" -e DEBUG_KERNEL -e SOFTLOCKUP_DETECTOR -e DETECT_HUNG_TASK --set-val DEFAULT_HUNG_TASK_TIMEOUT 10 -e WQ_WATCHDOG -e BOOTPARAM_SOFTLOCKUP_PANIC_NOT_SET 2>/dev/null || "$K/scripts/config" --file "$K/.config" -e DEBUG_KERNEL -e SOFTLOCKUP_DETECTOR -e DETECT_HUNG_TASK --set-val DEFAULT_HUNG_TASK_TIMEOUT 10 -e WQ_WATCHDOG
@@ -101,6 +108,8 @@ grep -q zh960-otg "$K/drivers/soc/mediatek/Makefile" || echo 'obj-$(CONFIG_USB_R
 # частота CPU 598–1040 МГц (ARMPLL, без смены напряжения) — модулем, грузится из /etc/modules-load.d/zh960.conf (пакет устройства)
 cp "$P/kernel/files/zh960-cpufreq.c" "$K/drivers/cpufreq/"
 grep -q zh960-cpufreq "$K/drivers/cpufreq/Makefile" || echo 'obj-m += zh960-cpufreq.o' >> "$K/drivers/cpufreq/Makefile"
+cp "$P/kernel/files/zh960-sleep.c" "$K/drivers/soc/mediatek/"	# пробуждение из сна и будильник RTC (только модуль)
+grep -q zh960-sleep "$K/drivers/soc/mediatek/Makefile" || echo 'obj-m += zh960-sleep.o' >> "$K/drivers/soc/mediatek/Makefile"
 grep -q zh960-board "$K/drivers/soc/mediatek/Makefile" || echo 'obj-y += zh960-board.o' >> "$K/drivers/soc/mediatek/Makefile"
 "$K/scripts/config" --file "$K/.config" -e COMMON_CLK_MT6582_GATES -e MT6582_CONN_PM_DOMAIN -e MTK_PMIC_WRAP -e MFD_MT6397 -e REGULATOR_MT6323 -e RTC_CLASS -e RTC_DRV_MT6397 -e REGULATOR_FIXED_VOLTAGE -e POWER_RESET -e POWER_RESET_MT6323 -e POWER_SUPPLY -e DRM_SIMPLEDRM -d FB_SIMPLE -m DRM_LIMA -e DRM_SCHED -e DRM_SHMEM_HELPER -e I2C -e I2C_MT65XX -e INPUT_TOUCHSCREEN -e TOUCHSCREEN_SILEAD -e INPUT_EVDEV -e GPIO_GENERIC_PLATFORM -e FW_LOADER -e BACKLIGHT_CLASS_DEVICE -e IIO -e DA311 -e DA280 -e KXCJK1013 -e IIO_ST_ACCEL_3AXIS \
   -m BT -m BT_HCIVHCI -m BT_HIDP -m BT_RFCOMM -e BT_BREDR -e BT_LE -m UHID -e HID -m CFG80211 -e NET -e WIRELESS \
@@ -110,7 +119,10 @@ grep -q zh960-board "$K/drivers/soc/mediatek/Makefile" || echo 'obj-y += zh960-b
 # по умолчанию — рабочий режим (монтирование /data и switch_root в Nura); отладочный init: INIT_CFLAGS=" " (пробел)
 arm-linux-gnueabihf-gcc -static -Os ${INIT_CFLAGS:--DROOTFS_BOOT -DNO_REPORT} -o "$OUT/init" "$P/initramfs/init.c"
 cp "$P/initramfs/net.sh" "$OUT/net.sh"; cp "$P/initramfs/boot.sh" "$OUT/boot.sh"
-sed -e "s|@INIT@|$OUT/init|" -e "s|@BUSYBOX@|$B/dl/busybox-armv7l|" -e "s|@NETSH@|$OUT/net.sh|" -e "s|@BOOTSH@|$OUT/boot.sh|" "$P/initramfs/initramfs.list" > "$OUT/initramfs.list"
+# recovery (меню на fb0/тач/кнопки, initramfs/recovery.c) и его действия
+arm-linux-gnueabihf-gcc -static -Os -s -Wl,--gc-sections -Wno-format-truncation -o "$OUT/recovery" "$P/initramfs/recovery.c" -I"$P/initramfs"
+cp "$P/initramfs/recovery.sh" "$OUT/recovery.sh"
+sed -e "s|@RECOVERY@|$OUT/recovery|" -e "s|@RECOVERYSH@|$OUT/recovery.sh|" -e "s|@INIT@|$OUT/init|" -e "s|@BUSYBOX@|$B/dl/busybox-armv7l|" -e "s|@NETSH@|$OUT/net.sh|" -e "s|@BOOTSH@|$OUT/boot.sh|" "$P/initramfs/initramfs.list" > "$OUT/initramfs.list"
 "$K/scripts/config" --file "$K/.config" --set-str INITRAMFS_SOURCE "$OUT/initramfs.list" --disable WATCHDOG_HANDLE_BOOT_ENABLED
 make -C "$K" olddefconfig >/dev/null
 

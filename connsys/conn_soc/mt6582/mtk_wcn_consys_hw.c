@@ -31,6 +31,7 @@
 #include <linux/regmap.h>
 #include <linux/of_platform.h>
 #include <linux/pinctrl/consumer.h>
+#include <linux/gpio/consumer.h>
 #if CONSYS_EMI_MPU_SETTING
 #endif
 
@@ -44,6 +45,8 @@
 #endif
 
 #include <linux/pm_runtime.h>
+#include <linux/pm_domain.h>
+#include <linux/pm_wakeup.h>
 #include <linux/of_address.h>
 #include <linux/reset.h>
 
@@ -81,6 +84,7 @@ static struct regulator *reg_VCN28;
 static struct regulator *reg_VCN33_BT;
 static struct regulator *reg_VCN33_WIFI;
 static struct pinctrl *consys_pinctrl;
+static struct gpio_desc *consys_gps_lna;
 static struct pinctrl *mt6625_spi_pinctrl;
 static struct pinctrl_state *mt6625_spi_default;
 static struct regmap *pmic_regmap;
@@ -108,6 +112,14 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 	struct device_node *node = NULL;
 
 	pm_runtime_enable(&pdev->dev);
+	/*
+	 * ZH960: во сне домен CONN выключать нельзя — прошивка чипа теряется, и после пробуждения Wi-Fi мёртв, а обращение
+	 * к нему вешает планшет. genpd не трогает домен устройства «на пути пробуждения», если так помечен сам домен.
+	 */
+	if (pdev->dev.pm_domain) {
+		pd_to_genpd(pdev->dev.pm_domain)->flags |= GENPD_FLAG_ACTIVE_WAKEUP;
+		device_init_wakeup(&pdev->dev, true);
+	}
 	my_pdev = pdev;
 	mt6625_spi_pinctrl  = devm_pinctrl_get(&pdev->dev);
 	if (IS_ERR(mt6625_spi_pinctrl)) {
@@ -183,6 +195,12 @@ set_pmic_wrap_exit:
 		WMT_PLAT_INFO_FUNC("no consys pinctrl (ok on mt6572/mt6582), ret=%ld\n",
 				   PTR_ERR(consys_pinctrl));
 		consys_pinctrl = NULL;
+	}
+	/* внешний МШУ GPS: пин включения напрямую GPIO (ZH960: GPIO47, в стоке при GPS=вкл высокий уровень) */
+	consys_gps_lna = devm_gpiod_get_optional(&pdev->dev, "gps-lna", GPIOD_OUT_LOW);
+	if (IS_ERR(consys_gps_lna)) {
+		WMT_PLAT_ERR_FUNC("gps-lna gpio: %ld\n", PTR_ERR(consys_gps_lna));
+		consys_gps_lna = NULL;
 	}
 	return 0;
 }
@@ -387,6 +405,56 @@ INT32 mtk_wcn_consys_hw_gpio_ctrl(UINT32 on)
 
 }
 
+/* Блок регистров, который стоковое ядро 3.4 пишет в конце включения CONSYS (если выделена EMI-память):
+ * ioremap(0x10208000, 0x5000) и ioremap(0x10005300, 0x1000). Назначение не расшифровано (похоже на
+ * настройку шины/пэдов), вставлено 1:1 из дизассемблера стока. Включается параметром stock_bus_init=1 (по умолчанию выкл.: эффекта на GPS нет, назначение регистров неизвестно). */
+static bool stock_bus_init;
+module_param(stock_bus_init, bool, 0644);
+
+static void mtk_wcn_consys_stock_bus_init(void)
+{
+	void __iomem *a, *b;
+	u32 v;
+
+	if (!stock_bus_init)
+		return;
+	a = ioremap(0x10208000, 0x5000);
+	b = ioremap(0x10005300, 0x1000);
+	if (!a || !b) {
+		WMT_PLAT_WARN_FUNC("stock bus init: ioremap failed\n");
+		goto out;
+	}
+	writel(0xffffffff, a + 0x4);
+	writel(0xffffffff, a + 0x14);
+	writel(0xffffffff, a + 0x1004);
+	writel(0xffffffff, a + 0x2004);
+	writel(0xffffffff, a + 0x3004);
+	v = readl(a + 0x2040);
+	writel(v | 0x7f, a + 0x2040);
+	v = readl(a + 0x2060);
+	writel((v & ~0x7f) | 0x31, a + 0x2060);
+	v = readl(a + 0x2050);
+	writel(v | 0x7f, a + 0x2050);
+	v = readl(a + 0x2070);
+	writel((v & ~0x7f) | 0x31, a + 0x2070);
+	writel(0x08888888, b + 0x0c);
+	writel(0xff111111, b + 0x1c);
+	writel(0x000fffff, b + 0x2c);
+	writel(0x77700000, b + 0x110);
+	writel(0x00000077, b + 0x120);
+	writel(0x70000000, b + 0x70);
+	writel(0x00000777, b + 0x80);
+	writel(0x70000000, b + 0xa0);
+	writel(0x00000777, b + 0xb0);
+	writel(0x00777000, b + 0xd0);
+	WMT_PLAT_INFO_FUNC("stock bus init done\n");
+out:
+	if (a)
+		iounmap(a);
+	if (b)
+		iounmap(b);
+}
+
 INT32 mtk_wcn_consys_hw_pwr_on(UINT32 co_clock_type)
 {
 	INT32 iRet = 0;
@@ -395,6 +463,7 @@ INT32 mtk_wcn_consys_hw_pwr_on(UINT32 co_clock_type)
 
 	iRet += mtk_wcn_consys_hw_reg_ctrl(1, co_clock_type);
 	iRet += mtk_wcn_consys_hw_gpio_ctrl(1);
+	mtk_wcn_consys_stock_bus_init();
 
 	WMT_PLAT_INFO_FUNC("CONSYS-HW-PWR-ON, finish(%d)\n", iRet);
 	return iRet;
@@ -733,6 +802,11 @@ UINT32 mtk_wcn_consys_soc_chipid(void)
 struct pinctrl *mtk_wcn_consys_get_pinctrl()
 {
 	return consys_pinctrl;
+}
+
+struct gpio_desc *mtk_wcn_consys_get_gps_lna(void)
+{
+	return consys_gps_lna;
 }
 INT32 mtk_wcn_consys_set_dynamic_dump(PUINT32 str_buf)
 {

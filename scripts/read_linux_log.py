@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 """Читает из Android журнал ядра Linux, который тестовый init сохранил в expdb (Android-адрес 0x18480000).
 usage: read_linux_log.py [grep-regex]  -> research/last_linux_dmesg_clean.txt"""
+import os as _os
+_os.environ["ANDROID_SERIAL"] = _os.environ.get("ADB_SERIAL", "0123456789ABCDEF")
 import subprocess, re, sys, os
 P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 raw = subprocess.run(["adb", "shell", "toybox dd if=/dev/block/mmcblk0 bs=512 skip=$((0x18480000/512)) count=700 2>/dev/null"], capture_output=True).stdout

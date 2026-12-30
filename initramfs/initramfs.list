@@ -11,3 +11,5 @@ dir /tmp 1777 0 0
 file /bin/busybox @BUSYBOX@ 755 0 0
 file /etc/net.sh @NETSH@ 755 0 0
 file /etc/boot.sh @BOOTSH@ 755 0 0
+file /bin/recovery @RECOVERY@ 755 0 0
+file /etc/recovery.sh @RECOVERYSH@ 755 0 0

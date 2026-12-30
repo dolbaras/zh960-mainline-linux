@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GPS
+Name[ru]=GPS — спутники
+Exec=zh960-gps-ui
+Icon=find-location-symbolic
+Categories=Utility;
+Terminal=false
+X-Purism-FormFactor=Workstation;Mobile;

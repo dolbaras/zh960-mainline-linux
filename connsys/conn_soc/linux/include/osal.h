@@ -192,7 +192,7 @@ typedef struct _OSAL_LXOP_Q {
 
 typedef struct _OSAL_WAKE_LOCK_ {
 	#ifdef CONFIG_PM_WAKELOCKS
-	struct wakeup_source wake_lock;
+	struct wakeup_source *wake_lock;
 	#else
 	struct wake_lock wake_lock;
 	#endif

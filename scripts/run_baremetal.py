@@ -2,6 +2,8 @@
 """usage: run_baremetal.py NAME [EXTRA_CFLAGS...]
 Собирает tools/baremetal/NAME.c, шьёт в recovery, перезагружает, ждёт Android и печатает
 CORE_0 PC/FP/SP из /proc/aed/reboot-reason (канал вывода без экрана)."""
+import os as _os
+_os.environ["ANDROID_SERIAL"] = _os.environ.get("ADB_SERIAL", "0123456789ABCDEF")
 import subprocess, sys, os, time, re
 P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 name = sys.argv[1]; extra = " ".join(sys.argv[2:])

@@ -1,0 +1,175 @@
+#!/usr/bin/python3
+"""zh960-modem: запуск модема MT6582 (3G) и служба инициализации CCCI.
+
+Порядок важен: сначала модуль и ccci_fsd (файлы NVRAM для модема), потом открытый
+/dev/ccci_monitor и только после этого старт модема: на BOOT_UP отвечаем сразу,
+передавая параметры общей памяти (ioctl 0x4307).
+
+SIM-слоты: модем обслуживает один из двух (AT+ESUO=4 — первый, 5 — второй), выбор сохраняется до перезагрузки модема.
+До открытия порта WWAN служба выбирает слот: если в первом карты нет, а во втором есть — переключается на второй.
+Принудительно: «1» или «2» в /etc/zh960-modem.slot.
+"""
+import fcntl
+import os
+import re
+import select
+import struct
+import subprocess
+import sys
+import threading
+import time
+import tty
+
+ROOT = "/var/lib/zh960-modem/root"
+MODULE = os.environ.get("ZH960_CCCI_KO", "zh960_ccci")
+STATE = "/run/zh960-modem.state"
+SLOT_CONF = "/etc/zh960-modem.slot"
+SEND_RUNTIME_DATA = 0x4307  # CCCI_IOC_SEND_RUN_TIME_DATA
+BOOT_READY, BOOT_UP, EXCEPTION, NOTIFY = 0xFAF50001, 0xFAF50002, 0xFAF50003, 0xFAF5000F
+
+
+def say(text):
+    print(time.strftime("%H:%M:%S"), text, flush=True)
+
+
+def state(text):
+    say("состояние: " + text)
+    with open(STATE, "w") as f:
+        f.write(text + "\n")
+
+
+def wwan_port(on):
+    """AT-порт для ModemManager: /dev/wwan0at0."""
+    try:
+        with open("/sys/module/zh960_ccci/parameters/wwan", "w") as f:
+            f.write("1" if on else "0")
+    except OSError as e:
+        say("порт WWAN: %s" % e)
+
+
+def at(fd, cmd, wait=10):
+    """Одна AT-команда по /dev/ttyC0 -> ответ модема."""
+    while select.select([fd], [], [], 0.2)[0]:  # незапрошенные сообщения и запоздалые ответы
+        os.read(fd, 4096)
+    os.write(fd, (cmd + "\r").encode())
+    out, end = b"", time.time() + wait
+    while time.time() < end and not re.search(rb"\n(OK|ERROR|\+CM[ES] ERROR: \d+)\r", out):
+        if select.select([fd], [], [], 0.2)[0]:
+            out += os.read(fd, 4096)
+    return out.decode(errors="replace")
+
+
+def has_sim(fd):
+    for _ in range(10):
+        r = at(fd, "AT+CPIN?")
+        if "+CPIN:" in r:  # READY, SIM PIN и т. п. — карта стоит
+            return True
+        if "ERROR: 10" in r:  # SIM not inserted
+            return False
+        time.sleep(1)  # 14 — SIM ещё занята
+    return False
+
+
+def select_slot():
+    try:
+        with open(SLOT_CONF) as f:
+            want = f.read().strip()
+    except OSError:
+        want = "auto"
+    fd = os.open("/dev/ttyC0", os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    try:
+        tty.setraw(fd)
+        at(fd, "ATE0")
+        at(fd, "AT+CMEE=1")
+        if want in ("1", "2"):
+            slot = int(want)
+        else:
+            slot = 1
+            at(fd, "AT+EFUN=3")  # на время опроса включить обе карты
+            time.sleep(5)
+            at(fd, "AT+ESUO=4")
+            if not has_sim(fd):
+                at(fd, "AT+ESUO=5")
+                at(fd, "AT+CMEE=1")
+                if has_sim(fd):
+                    slot = 2
+            at(fd, "AT+EFUN=0")
+        at(fd, "AT+ESUO=%d" % (3 + slot))
+        say("слот SIM: %d (%s)" % (slot, want))
+    finally:
+        os.close(fd)
+
+
+def load_module():
+    if not os.path.exists("/sys/kernel/ccci/boot"):
+        cmd = ["insmod", MODULE] if MODULE.endswith(".ko") else ["modprobe", MODULE]
+        subprocess.run(cmd, check=True)
+    for _ in range(50):
+        if os.path.exists("/dev/ccci_monitor") and os.path.exists("/dev/ccci_fs"):
+            return
+        time.sleep(0.1)
+    sys.exit("нет узлов /dev/ccci_*")
+
+
+def start_fsd():
+    for name, args in (("dev", ["--bind", "/dev"]), ("proc", ["-t", "proc", "proc"])):
+        target = os.path.join(ROOT, name)
+        if not os.path.ismount(target):
+            subprocess.run(["mount", *args, target], check=True)
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"),
+        "LD_LIBRARY_PATH": "/system/lib",
+        "LD_PRELOAD": "/system/lib/libzh960stub.so",
+        "ANDROID_ROOT": "/system",
+        "ANDROID_DATA": "/data",
+    }
+    return subprocess.Popen(["chroot", ROOT, "/system/xbin/ccci_fsd", "0"], env=env)
+
+
+def boot():
+    try:
+        with open("/sys/kernel/ccci/boot", "w") as f:
+            f.write("0")  # номер модема; другое значение драйвер не принимает
+    except OSError as e:
+        state("ошибка запуска: %s" % e)
+
+
+def main():
+    if not os.path.isdir(ROOT):
+        sys.exit("нет %s: сначала scripts/zh960_modem_deploy.sh" % ROOT)
+    load_module()
+    fsd = start_fsd()
+    time.sleep(1)
+    monitor = os.open("/dev/ccci_monitor", os.O_RDWR)
+    threading.Thread(target=boot, daemon=True).start()
+    state("загрузка")
+    while True:
+        data = os.read(monitor, 16)
+        if len(data) != 16:
+            continue
+        _, msg, channel, reserved = struct.unpack("<4I", data)
+        say("сообщение %08x (%x, %x)" % (msg, channel, reserved))
+        if msg == BOOT_UP:
+            try:
+                fcntl.ioctl(monitor, SEND_RUNTIME_DATA)
+                say("параметры отправлены")
+            except OSError as e:
+                state("параметры не приняты: %s" % e)
+        elif msg == BOOT_READY:
+            wwan_port(False)
+            try:
+                select_slot()
+            except OSError as e:
+                say("выбор слота SIM не удался: %s" % e)
+            state("готов")
+            wwan_port(True)
+        elif msg == EXCEPTION:
+            state("авария модема")
+            wwan_port(False)
+        if fsd.poll() is not None:
+            say("ccci_fsd завершился с кодом %s, перезапуск" % fsd.returncode)
+            fsd = start_fsd()
+
+
+if __name__ == "__main__":
+    main()

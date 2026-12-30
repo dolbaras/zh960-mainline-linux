@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZH960: внешний камерный HAL поверх V4L2 (zh960-camera). Список частот ограничивает размеры: тыловая — до 800x600, фронтальная — до 640x480
+     (полное 1600x1200 даёт ~2 к/с — предпросмотр был бы слайд-шоу; полное разрешение доступно через V4L2 в Linux). -->
+<ExternalCamera>
+    <Provider>
+        <ignore>
+        </ignore>
+    </Provider>
+    <Device>
+        <MaxJpegBufferSize bytes="1000000"/>
+        <NumVideoBuffers count="4"/>
+        <NumStillBuffers count="2"/>
+        <FpsList>
+            <Limit width="640" height="480" fpsBound="30.0"/>
+            <Limit width="800" height="600" fpsBound="30.0"/>
+        </FpsList>
+    </Device>
+</ExternalCamera>

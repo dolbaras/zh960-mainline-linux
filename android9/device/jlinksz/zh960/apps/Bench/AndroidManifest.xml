@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.zh960.bench">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application android:label="Zh960 Bench" android:allowBackup="false" android:hardwareAccelerated="true">
+        <service android:name=".BenchService" android:exported="true" />
+        <service android:name=".AudioTestService" android:exported="true" />
+        <service android:name=".BtTestService" android:exported="true" />
+        <service android:name=".SleepTestService" android:exported="true" />
+    </application>
+</manifest>

@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# Модем (2G): загрузка прошивки, файловый сервер NVRAM, порт /dev/wwan0at0 для ModemManager
+description="ZH960 модем MT6582"
+command=/usr/bin/zh960-modem
+command_background=true
+pidfile=/run/zh960-modem.pid
+output_log=/var/log/zh960-modem.log
+error_log=/var/log/zh960-modem.log
+
+depend() {
+	need localmount
+	before modemmanager
+}
+
+start_pre() {
+	[ -x /var/lib/zh960-modem/root/system/xbin/ccci_fsd ] || {
+		eerror "нет файлов модема (scripts/zh960_modem_deploy.sh)"
+		return 1
+	}
+	rm -f /run/zh960-modem.state
+}

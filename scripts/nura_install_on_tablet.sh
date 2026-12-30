@@ -6,13 +6,13 @@ P=$(cd "$(dirname "$0")/.." && pwd)
 R=$HOME/build/zh960/nura/rootfs
 SH6="$P/scripts/sh6.sh"
 UI=${UI:-postmarketos-ui-sway}
-"$P/scripts/nura_chroot.sh" 'cd /mirror/armv7 && rm -f APKINDEX.tar.gz && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk 2>&1 | tail -1 && abuild-sign -k /root/.config/abuild/serj-6b1439bc.rsa APKINDEX.tar.gz'
-KEY=$R/root/.config/abuild/serj-6b1439bc.rsa.pub
+"$P/scripts/nura_chroot.sh" 'cd /mirror/armv7 && rm -f APKINDEX.tar.gz && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk 2>&1 | tail -1 && abuild-sign -k /root/.config/abuild/zh960-build.rsa APKINDEX.tar.gz'
+KEY=$R/root/.config/abuild/zh960-build.rsa.pub
 "$SH6" 'mkdir -p /root/nura-mirror && rm -rf /root/nura-mirror/armv7'
 tar cf - -C "$R/mirror" armv7 | "$SH6" 'cd /root/nura-mirror && tar xf -'
 "$SH6" 'cat > /root/nura-key.pub' < "$KEY"
 cat > /tmp/nura-inst.$$.sh <<EOS
-cp /root/nura-key.pub /etc/apk/keys/serj-6b1439bc.rsa.pub
+cp /root/nura-key.pub /etc/apk/keys/zh960-build.rsa.pub
 mkdir -p /data/linux/nura/etc/apk/keys
 cp /etc/apk/keys/* /data/linux/nura/etc/apk/keys/
 ln -sfn armv7 /root/nura-mirror/noarch   # apk ищет noarch-пакеты в <репо>/noarch

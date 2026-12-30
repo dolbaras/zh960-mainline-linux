@@ -1,4 +1,4 @@
-# Jlinksz ZH960 (MediaTek MT6582) — mainline Linux 7.4 + Nura (postmarketOS/Alpine)
+# Jlinksz ZH960 (MediaTek MT6582) — mainline Linux 7.4 + Nura и Android 9
 
 **[Русский](#русский) · [English](#english)**
 
@@ -6,139 +6,140 @@
 
 ## Русский
 
-Планшет **Jlinksz ZH960** (SoC **MT6582**, 4×Cortex-A7, Mali-400 MP2, 1 ГБ ОЗУ, eMMC 16 ГБ, экран 800×1280)
-на **mainline Linux 7.4-rc5** с дистрибутивом **Nura** (postmarketOS/Alpine, оболочка **Phosh**): аппаратный
-рендеринг (`lima` + Mesa), звук, Wi-Fi/Bluetooth, зарядка, акселерометр. Ядро — mainline с небольшим числом патчей
-и собственными драйверами; Android с планшета удалён, при включении сразу грузится Linux (~19 с до SSH).
+Планшет **Jlinksz ZH960** (SoC **MT6582**, 4×Cortex-A7, Mali-400 MP2, 1 ГБ ОЗУ, eMMC 16 ГБ, экран 800×1280) на
+**mainline Linux 7.4-rc5**. На одном ядре работают две системы:
 
-Авторы: **Dolbaras**, при участии Claude (Anthropic). Состояние на **17.12.2026**, образ ядра **#91**.
+- **Nura** (postmarketOS/Alpine) — основная: планшет с **Phosh** или «сервер + панель» с Home Assistant;
+- **Android 9** (**LineageOS 16.0**) — загружается по требованию из тех же разделов eMMC.
 
-> ⚠️ Проект для энтузиастов. Скрипты пишут в раздел `recovery`, `expdb` и `/data` планшета и меняют `misc`
-> (удаление Android). Раздел `boot` и защиту от записи не трогайте. Перед экспериментами сделайте полный бэкап eMMC
-> (`scripts/dump_emmc.sh`).
+Ядро — mainline с небольшим числом патчей и собственными драйверами. Авторы: **Dolbaras**, при участии Claude
+(Anthropic). Состояние на **30.12.2026**, образ ядра **#145**.
+
+> ⚠️ Проект для энтузиастов. Скрипты переразмечают область данных eMMC, пишут в слот `recovery` и `misc` и удаляют
+> стоковый Android. Раздел `boot` и защиту от записи не трогайте. Перед экспериментами сделайте полный бэкап eMMC
+> (`scripts/dump_emmc.sh`); для аварий держите под рукой `mtkclient`.
 
 ### Что работает
 
-| | |
-|---|---|
-| Загрузка | LK грузит образ из слота recovery (команда `boot-recovery` в `misc`); обновление с работающего Linux — `scripts/flash_from_linux.sh`; самовосстановление: паника → перезагрузка, журнал в pstore |
-| CPU / память | 4 ядра (SMP), 930 МБ ОЗУ, ZRAM (zstd), частоты 598 / 747 / 1040 МГц (`zh960-cpufreq`, ondemand), arch timer |
-| Экран | собственный KMS-драйвер `mt6582-ovl-drm` (OVL → COLOR → BLS → RDMA → DSI → ICN6201), подсветка BLS, снимок экрана через debugfs |
-| GPU | Mali-400 через mainline `lima`, домен питания `mt6582-mfg-pd`, Phosh/phoc на GLES2 |
-| Тач | Silead GSL1680 (опрос 8 мс), калибровка матрицей libinput по сырым отсчётам (83 точки), растяжка края в драйвере (`silead_edge_fix`), утилита калибровки (`zh960-touch-calib`) |
-| Кнопки | питание и VOL+ (PMIC), VOL− (матрица клавиатуры) |
-| Питание | зарядка MT6323 (шунт 200 мОм), **ограничение заряда для работы 24/7** (`charge_control_end_threshold`, `charge_behaviour`), выключение при разряде через UPower |
-| Wi-Fi / Bluetooth | connsys MT6627 (`connsys/`), постоянный MAC из NVRAM, NetworkManager, BLE-сканирование |
-| Звук | ALSA-карта `mt6582-afe`: динамик, встроенный микрофон, дуплекс; UCM2 для PulseAudio; определение наушников по ACCDET (`Headphone Jack`, динамик глушится — звук в наушниках ещё не проверен на слух) |
-| Датчики | акселерометр da217 → автоповорот (`iio-sensor-proxy`) |
-| Время | RTC MT6323 (год от 1968, как у прошивок MTK) |
-| Home Assistant | Core + Mosquitto на планшете; нативная панель `zh960-panel` (GTK3 без WebKit, ~43 МБ, вход как в приложении HA) и веб-панель `zh960-ha` (WebKit2GTK); BLE-датчики через интеграцию `bluetooth` |
+✅ работает и проверено · 🟡 сделано, проверено не полностью · ❌ нет
 
-USB-host (OTG): роль и VBUS переключаются драйвером `zh960-otg` (проверено без устройства и кабеля).
-**Частично:** GPS — стоковый движок запускается и качает прошивку DSP, но чип в Linux молчит (в Android отвечает; ищем разницу в последовательности включения WMT); FM — чип поднят, звукового тракта нет.
-**Не работает / не начато:** камеры (GC2355/GC030A: нет ISP/M4U в mainline), 3G (модем встроен в SoC, нет порта CCCI), SD-карта (нет узла `mmc1`), аппаратное декодирование видео
-(VDEC в mainline нет, и стоковый Android тоже декодирует программно; программное: 720p H.264 в реальном времени, 1080p нет). Подробнее — [`docs/STATUS.md`](docs/STATUS.md).
+| Функция | Linux (Nura) | Android 9 | Примечания |
+|---|:-:|:-:|---|
+| Загрузка, выбор системы | ✅ | ✅ | по умолчанию Linux; `zh960-bootmode` |
+| Recovery | ✅ | ✅ | VOL+ — OrangeFox 12.1, VOL− — аварийное меню ([RECOVERY](docs/RECOVERY.md)) |
+| Экран, подсветка, GPU | ✅ | ✅ | KMS-драйвер `mt6582-ovl-drm`, `lima`; в Android `drm_hwcomposer` + `minigbm`, Skia GL. GTK4 в Linux рисует программно (Mali-400 — только GLES 2.0) |
+| CPU 4×Cortex-A7 до 1300 МГц | ✅ | ✅ | датчик температуры SoC и троттлинг |
+| Тач GSL1680, поворот | 🟡 | 🟡 | калибровка общая для обеих систем |
+| Wi-Fi / Bluetooth | ✅ / 🟡 | ✅ / 🟡 | MT6627; сопряжение и звук по Bluetooth не проверены |
+| Звук: динамик, микрофон | ✅ | ✅ | наушники определяются, звук в них на слух не проверен |
+| Камеры GC2355 + GC030A | 🟡 | 🟡 | свой V4L2-драйвер и программный ISP, в Android — Camera2; ~19 и ~27 к/с; на свету не проверены, автофокуса нет ([CAMERA](docs/CAMERA.md)) |
+| GPS | 🟡 | 🟡 | чип и движок работают, приём на улице не проверен; нужны файлы движка из стока |
+| FM-радио | 🟡 | 🟡 | станции находит, звук не проверен |
+| Сон (s2idle) | ✅ | ✅ | будят кнопка и будильник RTC; расход во сне не измерен |
+| Батарея, зарядка | ✅ | ✅ | ограничение заряда для работы 24/7 |
+| Модем | 🟡 | 🟡 | **только 2G**: загружается, видит сеть; с SIM-картой не проверен; мобильного интернета и звука звонков нет |
+| USB-host (OTG), SD, exFAT | 🟡 | 🟡 | настроены, на живых носителях не проверены |
+| Home Assistant | ✅ | — | Core + Mosquitto на планшете, нативная панель `zh960-panel` и веб-интерфейс |
+| 3G | ❌ | ❌ | 3G-прошивка модема не проходит проверку аппаратного варианта чипа |
+| Аппаратное видео | ❌ | ❌ | кодеком управляет закрытая библиотека; декодирование программное (720p H.264 тянет, 1080p нет) |
 
-### Два режима интерфейса
-- **F (планшет)** — Phosh с экраном блокировки.
-- **S (сервер + панель)** — только `phoc`, экранная клавиатура и нативная панель Home Assistant на весь экран (веб-интерфейс HA — кнопка «Веб HA»); экран гаснет по
-  таймеру, первое касание только будит. Переключение: `zh960-mode server|tablet|status`
-  (пакет [`zh960-ui-kiosk`](nura/aports/zh960-ui-kiosk)).
+Подробности, ловушки и что именно проверялось — в [`docs/STATUS.md`](docs/STATUS.md).
 
-### Быстрый старт
+### Модем (SIM)
+Драйвер CCCI (`modem/`, перенос GPL-кода MediaTek) — загружаемый модуль, образ ядра менять не нужно. Служба
+`zh960-modem` запускает **2G-прошивку из стока**, выбирает SIM-слот с картой (второй слот с картой не проверялся) и
+даёт порт `/dev/wwan0at0`: в Linux с ним работает ModemManager, в Android — `rild` со штатным `reference-ril`
+(две ошибки AOSP исправляются в `scripts/a9_link.sh`). Прошивка модема, `ccci_fsd` и NVRAM берутся из вашего стока.
+
+### Два режима интерфейса Linux
+- **планшет** — Phosh с экраном блокировки;
+- **сервер + панель** — только `phoc`, экранная клавиатура и панель Home Assistant на весь экран.
+
+Переключение: `zh960-mode server|tablet|status` (пакет [`zh960-ui-kiosk`](nura/aports/zh960-ui-kiosk)).
+
+### Сборка
 ```bash
 git clone https://github.com/dolbaras/zh960-mainline-linux && cd zh960-mainline-linux
-# доступ к планшету (Nura запущена): ssh по ключу
-scripts/sh6.sh 'uname -a'
-# собрать образ ядра, развернуть модули и записать образ (порядок важен: модули должны совпадать с образом)
+scripts/sh6.sh 'uname -a'                       # ssh на планшет по ключу (USB или Wi-Fi)
+# ядро: сборка образа, модули, запись (порядок важен: модули должны совпадать с образом)
 scripts/build_test_boot.sh && scripts/nura_deploy_modules.sh && scripts/flash_from_linux.sh
-# пакеты Nura — нативно на планшете (chroot на ПК с Ubuntu ломает AppArmor userns)
-scripts/nura_build_pkgs_on_tablet.sh --install device-jlinksz-zh960 linux-nura-mediatek-mt6582
+# пакеты Nura — нативно на планшете
+scripts/nura_build_pkgs_on_tablet.sh --install device-jlinksz-zh960
+# Android 9 (Ubuntu 18.04 в bwrap, без root и docker)
+scripts/a9_sync.sh los && scripts/a9_build.sh los
+scripts/a9_deploy_parts.sh los vendor system    # заливка разделов из Linux, с докачкой
 ```
-Сборка ядра идёт в `~/build/zh960/` (путь без пробелов; дерево mainline 7.4-rc5 и кросс-компилятор
-`arm-linux-gnueabihf-` — на вашей стороне). Схема загрузки и удаления Android — `scripts/zh960_drop_android.sh`.
+Всё собирается в `~/build/zh960/` (путь без пробелов); исходники ядра, AOSP и кросс-компилятор — на вашей стороне.
+Свой открытый SSH-ключ положите в `rootfs-overlay/root/.ssh/authorized_keys`. Разметка eMMC — [`docs/LAYOUT.md`](docs/LAYOUT.md).
 
 ### Что в репозитории
-- [`docs/`](docs) — **[STATUS](docs/STATUS.md)** (что работает, ловушки), **[PLAN](docs/PLAN.md)**, **[HARDWARE](docs/HARDWARE.md)** (регистры, IRQ, таблицы), **[HISTORY](docs/HISTORY.md)** (журнал; документация на русском).
-- [`kernel/`](kernel) — DTS, патчи mainline (`patches/`) и собственные драйверы (`files/`): `mt6582-ovl-drm`, `mt6582-bls-backlight`, `mt6582-afe`, `mt6323-charger`, `mt6582-mfg-pd`, clk/pd.
-- [`connsys/`](connsys) — драйверы Wi-Fi/BT MT6572/82 под mainline (форк downstream `conn_soc`), см. [README](connsys/README.md).
-- [`nura/aports/`](nura/aports) — пакеты APK: `device-jlinksz-zh960`, `linux-nura-mediatek-mt6582`, `zh960-connsys`, `zh960-ha-panel`, `zh960-ui-kiosk`.
-- [`scripts/`](scripts) — сборка, прошивка, развёртывание, автотесты UI (`zh960_inject.py` через uinput).
-- `initramfs/`, `hubmode/`, `rootfs-overlay/`, `tools/` — загрузка, старый режим, эксперименты; [`research/`](research) — собственные замеры, калибровка тача (данные, снятые со стокового Android, не публикуются).
+- [`docs/`](docs) — [STATUS](docs/STATUS.md), [PLAN](docs/PLAN.md), [HARDWARE](docs/HARDWARE.md) (регистры, IRQ),
+  [ANDROID9](docs/ANDROID9.md), [LAYOUT](docs/LAYOUT.md), [RECOVERY](docs/RECOVERY.md), [CAMERA](docs/CAMERA.md), [HISTORY](docs/HISTORY.md);
+- [`kernel/`](kernel) — DTS, патчи mainline и свои драйверы (дисплей, подсветка, звук, зарядка, камера, частоты, сон);
+- [`connsys/`](connsys) — Wi-Fi/BT/GPS/FM MT6627 на mainline; [`modem/`](modem) — CCCI модема;
+- [`android9/`](android9) — дерево устройства и правки AOSP; [`fox/`](fox) — дерево OrangeFox; [`initramfs/`](initramfs);
+- [`nura/aports/`](nura/aports) — пакеты APK; [`scripts/`](scripts) — сборка, прошивка, развёртывание, автотесты UI.
 
 ### Что не входит
-Образы eMMC и бэкапы, прошивки Wi-Fi/FM (`connsys-fw/`), прошивки тача (`touch-fw/*.fw`), дизассемблер стокового
-загрузчика, картинки логотипов, NVRAM с MAC-адресами. Для сборки нужны ваши копии с вашего планшета
-(прошивки тача и NVRAM берутся из стока; см. [`touch-fw/README.txt`](touch-fw/README.txt) и docs). Без них
-Wi-Fi и тач не заведутся.
+Образы eMMC, прошивки Wi-Fi/FM/GPS/тача/модема и стоковые демоны, NVRAM (MAC, IMEI), дизассемблер загрузчика,
+логотипы. Это файлы производителя: берите их из бэкапа своего планшета (см. docs и
+[`touch-fw/README.txt`](touch-fw/README.txt)). Без них не заведутся Wi-Fi, тач, GPS и модем.
 
 ---
 
 ## English
 
-The **Jlinksz ZH960** tablet (**MediaTek MT6582**, 4×Cortex-A7, Mali-400 MP2, 1 GB RAM, 16 GB eMMC, 800×1280
-display) running **mainline Linux 7.4-rc5** with **Nura** (postmarketOS/Alpine, **Phosh** shell): hardware-accelerated
-rendering (`lima` + Mesa), audio, Wi-Fi/Bluetooth, charging, accelerometer. The kernel is mainline plus a small set of
-patches and our own drivers. Android has been removed from the tablet; it boots straight into Linux (~19 s to SSH).
+The **Jlinksz ZH960** tablet (**MediaTek MT6582**, 4×Cortex-A7, Mali-400 MP2, 1 GB RAM, 16 GB eMMC, 800×1280) running
+**mainline Linux 7.4-rc5**. Two systems share one kernel:
 
-Authors: **Dolbaras**, with Claude (Anthropic). State as of **2026-12-17**, kernel image **#91**.
+- **Nura** (postmarketOS/Alpine) — the main one: a **Phosh** tablet or a "server + panel" box with Home Assistant;
+- **Android 9** (**LineageOS 16.0**) — booted on demand from the same eMMC.
 
-> ⚠️ Enthusiast project. The scripts write to the tablet's `recovery` partition, `expdb` and `/data` and change
-> `misc` (Android removal). Do not touch the `boot` partition or write protection. Take a full eMMC backup first
-> (`scripts/dump_emmc.sh`).
+The kernel is mainline plus a small set of patches and our own drivers. Authors: **Dolbaras**, with Claude (Anthropic).
+State as of **2026-12-30**, kernel image **#145**.
 
-### What works
+> ⚠️ Enthusiast project. The scripts repartition the eMMC data area, write to the `recovery` slot and `misc`, and
+> remove the stock Android. Do not touch the `boot` partition or write protection. Take a full eMMC backup first
+> (`scripts/dump_emmc.sh`) and keep `mtkclient` at hand.
 
-| | |
-|---|---|
-| Boot | LK loads the image from the recovery slot (`boot-recovery` command in `misc`); update from a running Linux with `scripts/flash_from_linux.sh`; self-recovery: panic → reboot, crash log in pstore |
-| CPU / memory | 4 cores (SMP), 930 MB RAM, ZRAM (zstd), 598 / 747 / 1040 MHz (`zh960-cpufreq`, ondemand), arch timer |
-| Display | own KMS driver `mt6582-ovl-drm` (OVL → COLOR → BLS → RDMA → DSI → ICN6201), BLS backlight, screenshots through debugfs |
-| GPU | Mali-400 with mainline `lima`, power domain `mt6582-mfg-pd`, Phosh/phoc on GLES2 |
-| Touch | Silead GSL1680 (8 ms polling), libinput matrix fitted to raw samples (83 points), edge stretch in the driver (`silead_edge_fix`), calibration tool (`zh960-touch-calib`) |
-| Buttons | power and VOL+ (PMIC), VOL− (keypad matrix) |
-| Power | MT6323 charger (200 mΩ shunt), **charge limit for 24/7 use** (`charge_control_end_threshold`, `charge_behaviour`), power-off on low battery via UPower |
-| Wi-Fi / Bluetooth | MT6627 connsys (`connsys/`), persistent MAC from NVRAM, NetworkManager, BLE scanning |
-| Audio | ALSA card `mt6582-afe`: speaker, built-in microphone, duplex; UCM2 for PulseAudio; headphone detection through ACCDET (`Headphone Jack`, mutes the speaker — headphone audio not yet verified by ear) |
-| Sensors | da217 accelerometer → auto-rotation (`iio-sensor-proxy`) |
-| Clock | MT6323 RTC (year base 1968, like MTK firmwares) |
-| Home Assistant | Core + Mosquitto on the tablet; native `zh960-panel` (GTK3, no WebKit, ~43 MB, signs in like the HA app) and the web panel `zh960-ha` (WebKit2GTK); BLE sensors via the `bluetooth` integration |
+### Status
 
-USB host (OTG): role and VBUS are switched by the `zh960-otg` driver (tested without a device or cable).
-**Partial:** GPS — the stock engine starts and downloads the DSP firmware, but the chip stays silent under Linux (it answers under Android; we are comparing the WMT power-on sequences); FM — the chip comes up, no audio path yet.
-**Not working / not started:** cameras (GC2355/GC030A: no ISP/M4U in mainline), 3G (the modem is inside the SoC, no CCCI port), SD card (no `mmc1` node), hardware video decoding
-(no VDEC in mainline, and the stock Android decodes in software too; software decoding handles 720p H.264 in real time, 1080p does not). Details: [`docs/STATUS.md`](docs/STATUS.md) (in Russian).
+✅ works and verified · 🟡 implemented, not fully verified · ❌ not available
 
-### Two UI modes
-- **F (tablet)** — Phosh with a lock screen.
-- **S (server + panel)** — only `phoc`, the on-screen keyboard and a full-screen native Home Assistant panel (the web UI is one button away); the screen blanks
-  on a timer and the first touch only wakes it. Switch with `zh960-mode server|tablet|status`
-  (package [`zh960-ui-kiosk`](nura/aports/zh960-ui-kiosk)).
+| Feature | Linux (Nura) | Android 9 | Notes |
+|---|:-:|:-:|---|
+| Boot, system selection | ✅ | ✅ | Linux by default; `zh960-bootmode` |
+| Recovery | ✅ | ✅ | VOL+ — OrangeFox 12.1, VOL− — rescue menu |
+| Display, backlight, GPU | ✅ | ✅ | `mt6582-ovl-drm` KMS driver, `lima`; `drm_hwcomposer` + `minigbm` on Android. GTK4 renders in software (Mali-400 is GLES 2.0 only) |
+| 4×Cortex-A7 up to 1.3 GHz | ✅ | ✅ | SoC temperature sensor and throttling |
+| GSL1680 touch, rotation | 🟡 | 🟡 | one calibration for both systems |
+| Wi-Fi / Bluetooth | ✅ / 🟡 | ✅ / 🟡 | MT6627; Bluetooth pairing and audio untested |
+| Speaker, microphone | ✅ | ✅ | headphone detection works, headphone audio not verified by ear |
+| GC2355 + GC030A cameras | 🟡 | 🟡 | own V4L2 driver and software ISP, Camera2 on Android; ~19 / ~27 fps; untested in good light, no autofocus |
+| GPS | 🟡 | 🟡 | chip and engine work, outdoor fix untested; needs the stock engine files |
+| FM radio | 🟡 | 🟡 | finds stations, audio untested |
+| Suspend (s2idle) | ✅ | ✅ | wake by power key and RTC alarm; drain not measured |
+| Battery, charging | ✅ | ✅ | charge limit for 24/7 use |
+| Modem | 🟡 | 🟡 | **2G only**: boots and sees the network; not tested with a SIM; no mobile data, no call audio |
+| USB host (OTG), SD, exFAT | 🟡 | 🟡 | configured, untested with real media |
+| Home Assistant | ✅ | — | Core + Mosquitto on the tablet, native `zh960-panel` and the web UI |
+| 3G | ❌ | ❌ | the 3G modem firmware fails its chip variant check |
+| Hardware video | ❌ | ❌ | the codec is driven by a closed library; software decoding only |
 
-### Quick start
-```bash
-git clone https://github.com/dolbaras/zh960-mainline-linux && cd zh960-mainline-linux
-# reach the tablet (Nura running): key-only ssh
-scripts/sh6.sh 'uname -a'
-# build the kernel image, deploy modules, flash (order matters: modules must match the image)
-scripts/build_test_boot.sh && scripts/nura_deploy_modules.sh && scripts/flash_from_linux.sh
-# Nura packages: build natively on the tablet (an Ubuntu host chroot breaks on AppArmor userns)
-scripts/nura_build_pkgs_on_tablet.sh --install device-jlinksz-zh960 linux-nura-mediatek-mt6582
-```
-The kernel is built in `~/build/zh960/` (a path without spaces; the mainline 7.4-rc5 tree and the
-`arm-linux-gnueabihf-` cross-compiler are yours to provide). The boot scheme and Android removal:
-`scripts/zh960_drop_android.sh`.
+Details are in [`docs/STATUS.md`](docs/STATUS.md) (documentation is in Russian).
 
-### Repository layout
-- [`docs/`](docs) — **[STATUS](docs/STATUS.md)** (what works, pitfalls), **[PLAN](docs/PLAN.md)**, **[HARDWARE](docs/HARDWARE.md)** (registers, IRQs, tables), **[HISTORY](docs/HISTORY.md)** (log; documentation is in Russian).
-- [`kernel/`](kernel) — DTS, mainline patches (`patches/`) and our drivers (`files/`): `mt6582-ovl-drm`, `mt6582-bls-backlight`, `mt6582-afe`, `mt6323-charger`, `mt6582-mfg-pd`, clk/pd.
-- [`connsys/`](connsys) — Wi-Fi/BT drivers for MT6572/82 on mainline (a forward-port of the downstream `conn_soc`), see its [README](connsys/README.md).
-- [`nura/aports/`](nura/aports) — APK packages: `device-jlinksz-zh960`, `linux-nura-mediatek-mt6582`, `zh960-connsys`, `zh960-ha-panel`, `zh960-ui-kiosk`.
-- [`scripts/`](scripts) — build, flash, deploy, UI autotests (`zh960_inject.py` over uinput).
-- `initramfs/`, `hubmode/`, `rootfs-overlay/`, `tools/` — boot, the old mode, experiments; [`research/`](research) — our own measurements, touch calibration (data captured from the stock Android is not published).
+### Modem
+The CCCI driver (`modem/`, a port of MediaTek's GPL code) is a loadable module. The `zh960-modem` service boots the
+**stock 2G firmware**, picks the SIM slot that has a card (the second slot is untested with a card) and exposes
+`/dev/wwan0at0`: ModemManager uses it on Linux, `rild` with AOSP `reference-ril` on Android (two AOSP bugs are patched
+by `scripts/a9_link.sh`). Modem firmware, `ccci_fsd` and NVRAM come from your own stock system.
+
+### Building
+See the commands in the Russian section above. Everything is built under `~/build/zh960/` (a path without spaces); the
+kernel tree, AOSP sources and the cross-compiler are yours to provide. Put your own SSH public key into
+`rootfs-overlay/root/.ssh/authorized_keys`. eMMC layout: [`docs/LAYOUT.md`](docs/LAYOUT.md).
 
 ### Not included
-eMMC images and backups, Wi-Fi/FM firmware (`connsys-fw/`), touch firmware (`touch-fw/*.fw`), the stock bootloader
-disassembly, logo images, NVRAM with MAC addresses. You need your own copies from your own tablet (touch firmware and
-NVRAM come from the stock system; see [`touch-fw/README.txt`](touch-fw/README.txt) and the docs). Without them Wi-Fi
-and touch will not work.
+eMMC images, Wi-Fi/FM/GPS/touch/modem firmware and stock daemons, NVRAM (MAC, IMEI), the bootloader disassembly, logo
+images. These are vendor files: take them from a backup of your own tablet. Wi-Fi, touch, GPS and the modem will not
+work without them.

@@ -1,0 +1,9 @@
+  524   556 I PackageManager: Update system package com.zh960.touchcal code path from /vendor/app/Zh960TouchCal to /data/app/com.zh960.touchcal-Wjwxx0uKBO-ky55y_YEFCQ==; Retain data and using new
+  524   556 I PackageManager: Update system package com.zh960.touchcal resource path from /vendor/app/Zh960TouchCal to /data/app/com.zh960.touchcal-Wjwxx0uKBO-ky55y_YEFCQ==; Retain data and using new
+ 6949  6949 I Zh960TouchCal: проверка 4: цель 200,1152  измерено 227.6,719.2 px  (3 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка 5: цель 600,1152  измерено 639.1,719.2 px  (4 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка 6: цель 24,640  измерено 30.2,637.2 px  (4 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка 7: цель 776,640  измерено 768.7,648.2 px  (6 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка 8: цель 400,26  измерено 370.2,12.1 px  (6 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка 9: цель 400,1254  измерено 414.8,719.2 px  (3 отсчётов, экран 800x1280)
+ 6949  6949 I Zh960TouchCal: проверка: средняя 153.5 макс 535.4 px

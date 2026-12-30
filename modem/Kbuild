@@ -1,0 +1,8 @@
+# Модем MT6582 (CCCI dual_ccci из ядра 3.4, GPL MediaTek) — загружаемым модулем на 7.4
+obj-m += zh960_ccci.o
+zh960_ccci-y := zh_glue.o platform/ccci_platform.o platform/ccci_settings.o \
+	core/ccci_init.o core/ccci_hw.o core/ccci_logical.o core/ccci_md_main.o core/ccci_chrdev.o core/ccci_tty.o \
+	core/ccci_ipc.o core/ccci_fs_main.o core/ccci_rpc_main.o core/ccci_mk_node.o core/ccci_statistics.o core/zh_ccmni_smem.o
+ccflags-y += -I$(src)/compat -I$(src)/include -DMTK_ENABLE_MD1 -DCCCI_DEBUG_ON -D__CCCI_LOG__
+ccflags-y += -Wno-error -Wno-missing-prototypes -Wno-missing-declarations -Wno-unused-variable -Wno-unused-function -Wno-declaration-after-statement
+ccflags-y += -include $(src)/compat/zh_compat.h -Wno-date-time -Wno-strict-prototypes

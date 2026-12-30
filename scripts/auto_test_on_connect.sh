@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$(dirname "$(readlink -f "$0")")/adb_guard.sh"
 # Ждёт планшет в Android (adb), проверяет заряд (>= MINBAT %, по умолчанию 20), затем прошивает test_boot.img в recovery-слот,
 # грузит Linux и собирает диагностику (GPU, зарядка, датчики, подсветка). Лог: logs/auto_test.log
 cd "$(dirname "$0")/.."; mkdir -p logs

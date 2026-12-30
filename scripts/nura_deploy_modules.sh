@@ -9,10 +9,17 @@ make -C "$K" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- modules -j"$(nproc)" >/
 "$P/scripts/build_connsys.sh" >/dev/null
 "$P/scripts/nura_pack_kernel.sh" >/dev/null
 REL=$(cat "$D/kernel.version")
+# внешние модули (не в дереве ядра): камера V4L2 (kernel/files/wip/zh960-camera.c) -> .../extra, после depmod грузится по modules-load.d
+"$P/scripts/build_wip_modules.sh" >/dev/null
+mkdir -p "$D/pkg/usr/lib/modules/$REL/extra"
+cp "$B/extmod/zh960-camera.ko" "$D/pkg/usr/lib/modules/$REL/extra/"
+# модем (modem/) — тоже внешний модуль; wwan.ko приходит из самого дерева
+"$P/scripts/build_modem.sh" >/dev/null
+cp "$B/modem-build/zh960_ccci.ko" "$D/pkg/usr/lib/modules/$REL/extra/"
 tar czf "$S/mods.tgz" --owner=0 --group=0 -C "$D/pkg/usr/lib/modules" "$REL"
 M=$(md5sum "$S/mods.tgz" | cut -d' ' -f1)
 "$P/scripts/sh6.sh" 'cat > /tmp/mods.tgz' < "$S/mods.tgz"
 R=$("$P/scripts/sh6.sh" 'md5sum /tmp/mods.tgz' | cut -d' ' -f1)
 [ "$R" = "$M" ] || { echo "md5 не совпал: $R != $M"; exit 2; }
-"$P/scripts/sh6.sh" "set -e; cd /usr/lib/modules; mkdir -p /root/modules-old; [ -d $REL ] && mv $REL /root/modules-old/$REL.\$(date +%s); tar xzf /tmp/mods.tgz -C /usr/lib/modules; test -f $REL/modules.dep; ls -1 /root/modules-old | sort | head -n -2 | sed \"s|^|/root/modules-old/|\" | xargs -r rm -rf; sync"
+"$P/scripts/sh6.sh" "set -e; cd /usr/lib/modules; mkdir -p /root/modules-old; [ -d $REL ] && mv $REL /root/modules-old/$REL.\$(date +%s); tar xzf /tmp/mods.tgz -C /usr/lib/modules; depmod -a $REL; test -f $REL/modules.dep; ls -1 /root/modules-old | sort | head -n -2 | sed \"s|^|/root/modules-old/|\" | xargs -r rm -rf; sync"
 echo "модули $REL развёрнуты (md5 $M). Теперь образ: scripts/flash_from_linux.sh (он же перезагрузит планшет)."
