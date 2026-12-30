@@ -95,8 +95,8 @@ class Screen:
                     _s, _u, typ, code, val = struct.unpack_from("@llHHi", data, i)
                     if typ == EV_KEY and code == KEY_POWER:
                         if val == 1:
+                            # только переключает: woke здесь не ставить, иначе погашенный экран тут же включается
                             self.set(not self.on)
-                            woke = True
                     elif typ != 0 and not self.on:
                         woke = True
                     elif typ != 0:

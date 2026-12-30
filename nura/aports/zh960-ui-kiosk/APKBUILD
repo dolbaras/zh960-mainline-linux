@@ -2,7 +2,7 @@
 maintainer="zh960 <zh960@example.com>"
 pkgname=zh960-ui-kiosk
 pkgver=1
-pkgrel=7
+pkgrel=8
 pkgdesc="ZH960 kiosk session: phoc + Home Assistant panel, screen blanking, zh960-mode switch"
 url="https://nura.eco"
 license="MIT"
